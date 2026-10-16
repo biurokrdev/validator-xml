@@ -17,7 +17,7 @@ builder.Services.AddSingleton<IPdfAddressWindowValidator, PdfAddressWindowValida
 builder.Services.AddSingleton<MockExternalSystem>();
 builder.Services.AddSingleton<IExternalLetterSource>(sp => sp.GetRequiredService<MockExternalSystem>());
 builder.Services.AddSingleton<IDocxToPdfConverter>(sp => sp.GetRequiredService<MockExternalSystem>());
-builder.Services.AddSingleton<LetterInspectionService>();
+builder.Services.AddScoped<ILetterInspectionService, LetterInspectionService>();
 
 builder.Services
     .AddControllers()

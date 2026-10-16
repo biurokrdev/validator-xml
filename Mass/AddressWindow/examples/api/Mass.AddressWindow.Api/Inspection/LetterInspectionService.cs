@@ -14,7 +14,7 @@ public sealed class LetterInspectionService(
     IPdfAddressWindowValidator validator,
     IDocxToPdfConverter converter,
     IExternalLetterSource externalSource,
-    IOptions<EnvelopeProfileOptions> profileOptions)
+    IOptions<EnvelopeProfileOptions> profileOptions) : ILetterInspectionService
 {
     private readonly EnvelopeProfileOptions _profile = profileOptions.Value;
 

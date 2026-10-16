@@ -10,7 +10,7 @@ namespace Mass.AddressWindow.Api.Controllers;
 [ApiController]
 [Route("api/letter-inspections")]
 [Produces("application/json")]
-public sealed class LetterInspectionsController(LetterInspectionService service) : ControllerBase
+public sealed class LetterInspectionsController(ILetterInspectionService service) : ControllerBase
 {
     private const long RequestLimitBytes = LetterDocument.MaxSizeBytes + 1024 * 1024;
 

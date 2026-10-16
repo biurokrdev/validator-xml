@@ -21,7 +21,7 @@ examples/
 │  │  ├─ Documents/                        LetterDocument: format rozpoznawany po zawartości, limit rozmiaru
 │  │  ├─ Conversion/                       IDocxToPdfConverter: port na zewnętrzną usługę konwersji
 │  │  ├─ External/                         LetterOrder, IExternalLetterSource, MockExternalSystem: jeden mock aplikacji zewnętrznej (generuje pismo w PDF przez SkiaSharp albo w DOCX; konwertuje DOCX do PDF)
-│  │  ├─ Inspection/                       LetterInspectionService: oba warianty → biblioteka → odpowiedź; EnvelopeProfileOptions
+│  │  ├─ Inspection/                       ILetterInspectionService + LetterInspectionService (wstrzykiwana do kontrolera): wszystkie warianty → biblioteka → odpowiedź; EnvelopeProfileOptions
 │  │  ├─ Contracts/                        żądania i odpowiedź JSON (enumy biblioteki: ValidationOutcome, IssueSeverity, RecipientMatch, RegisteredMailType)
 │  │  └─ Controllers/                      dwa endpointy; Program.cs mapuje błędy techniczne na ProblemDetails
 │  └─ Mass.AddressWindow.Api.Tests/        xUnit przez WebApplicationFactory na plikach z ../../samples (DOCX i PDF)

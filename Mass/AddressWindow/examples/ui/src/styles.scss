@@ -11,9 +11,6 @@
   --orange: #ff6200;
   --indigo: #524fb7;
   --indigo-dark: #443f9f;
-  --green: #1f8a3b;
-  --green-dark: #166d2e;
-  --green-bg: #e6f4ea;
   --lavender: #ecebf6;
   --ok: #1b7a3c;
   --ok-bg: #e8f5ec;
@@ -43,23 +40,23 @@ button {
   font: inherit;
   font-weight: 700;
   padding: 0.55rem 1.2rem;
-  border: 2px solid var(--green);
+  border: 2px solid var(--indigo);
   border-radius: var(--radius);
-  background: var(--green);
+  background: var(--indigo);
   color: #fff;
   cursor: pointer;
 
   &:hover:not(:disabled) {
-    background: var(--green-dark);
-    border-color: var(--green-dark);
+    background: var(--indigo-dark);
+    border-color: var(--indigo-dark);
   }
 
   &.secondary {
     background: var(--surface);
-    color: var(--green);
+    color: var(--indigo);
 
     &:hover:not(:disabled) {
-      background: var(--green-bg);
+      background: var(--lavender);
     }
   }
 

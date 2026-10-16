@@ -23,7 +23,7 @@
   display: block;
 }
 
-// Segmented choice: the selected segment is filled green with a check mark, the others are pale green.
+// Segmented choice: the selected segment is filled indigo with a check mark, the others are lavender.
 // The native radio stays in the DOM (keyboard and tests) but is visually hidden.
 .segments {
   display: flex;
@@ -38,7 +38,7 @@
   gap: 0.5rem;
   padding: 0.55rem 1.05rem;
   border-radius: var(--radius);
-  background: var(--green-bg);
+  background: var(--lavender);
   color: var(--ink);
   font-weight: 600;
   cursor: pointer;
@@ -55,11 +55,11 @@
   }
 
   &:hover {
-    background: #d9ecde;
+    background: #e1dff2;
   }
 
   &:has(input:checked) {
-    background: var(--green);
+    background: var(--indigo);
     color: #fff;
 
     &::before {
@@ -95,7 +95,7 @@
     background: var(--surface);
 
     &:focus {
-      border-color: var(--green);
+      border-color: var(--indigo);
     }
   }
 
@@ -303,7 +303,7 @@ details {
 
   summary {
     cursor: pointer;
-    color: var(--green);
+    color: var(--indigo);
     font-weight: 600;
 
     &:hover {
