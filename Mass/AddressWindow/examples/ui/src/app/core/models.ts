@@ -59,6 +59,8 @@ export interface RegisteredLabel {
   numberIsValid: boolean;
   symbology: string | null;
   barcodeModulePx: number | null;
+  // Where the printed number was found (PDF text or label image); null when it could not be located.
+  numberBounds: AreaMm | null;
 }
 
 export interface Overflow {

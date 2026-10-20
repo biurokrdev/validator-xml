@@ -70,11 +70,17 @@ internal static class PdfTextExtractor
                 encoded = null;
             }
 
-            images.Add(new ImageBlock(bounds, () => DecodePixels(encoded)));
+            // PdfPig keeps the corners as transformed by the image matrix: TopLeft is the first sample of the first row.
+            var box = image.BoundingBox;
+            var orientation = ImageOrientation.From(geometry.ToPage(box.TopLeft), geometry.ToPage(box.TopRight), geometry.ToPage(box.BottomLeft));
+            images.Add(new ImageBlock(bounds, () => Orient(DecodePixels(encoded), orientation)));
         }
 
         return new PdfPageText { Geometry = geometry, Candidates = candidates, LetterBoxes = letterBoxes, Images = images };
     }
+
+    private static ImagePixels Orient(ImagePixels pixels, ImageOrientation orientation) =>
+        pixels.Image is null ? pixels : ImagePixels.Of(orientation.Apply(pixels.Image));
 
     /// <summary>PNG (z PdfPig) albo JPEG (DCTDecode wprost z PDF) do skali szarości przez SkiaSharp.</summary>
     private static ImagePixels DecodePixels(byte[]? encoded)

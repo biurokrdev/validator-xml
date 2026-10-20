@@ -24,14 +24,14 @@ public sealed class DetectedAddressBlock
 /// <summary>Grafika uznana za nalepkę R w oknie, razem z tym, co udało się odczytać z jej kodu kreskowego.</summary>
 public sealed class DetectedLabel
 {
-    internal DetectedLabel(RectangleMm bounds, LabelReading? reading)
+    internal DetectedLabel(RectangleMm bounds, LabelReading? reading, RectangleMm? numberBounds = null)
     {
         Bounds = bounds;
         BarcodeRead = reading is not null;
         WidthPx = reading?.WidthPx ?? 0;
         HeightPx = reading?.HeightPx ?? 0;
         BarcodeBounds = reading?.BarcodeOn(bounds);
-        NumberBounds = reading?.NumberOn(bounds);
+        NumberBounds = numberBounds ?? reading?.NumberOn(bounds);
         if (reading is { Barcode: { } barcode, Number: { } number })
         {
             Symbology = reading.Symbology;
@@ -50,7 +50,10 @@ public sealed class DetectedLabel
     /// <summary>Położenie kresek kodu na stronie, w mm; <c>null</c>, gdy kodu nie odczytano.</summary>
     public RectangleMm? BarcodeBounds { get; }
 
-    /// <summary>Położenie numeru wydrukowanego pod kodem, w mm; <c>null</c>, gdy nie udało się go wskazać na obrazie.</summary>
+    /// <summary>
+    /// Położenie numeru wydrukowanego pod kodem, w mm: z tekstu PDF przy nalepce, gdy numer jest tekstem, inaczej
+    /// z obrazu nalepki; <c>null</c>, gdy nie udało się go wskazać.
+    /// </summary>
     public RectangleMm? NumberBounds { get; }
 
     /// <summary>Czy podjęto próbę odczytu kodu kreskowego (<see cref="RegisteredLabelRules.ReadBarcode"/>).</summary>

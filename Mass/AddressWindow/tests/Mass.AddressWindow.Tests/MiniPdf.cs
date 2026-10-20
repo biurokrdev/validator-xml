@@ -39,7 +39,8 @@ internal sealed class MiniPdf
     /// Grafika rastrowa jako obraz RGB z filtrem Flate, tak jak Word zapisuje PNG w PDF. Bez <paramref name="png"/>
     /// wstawiany jest jeden szary piksel rozciągnięty na prostokąt (obraz bez kodu kreskowego).
     /// </summary>
-    public MiniPdf Image(double leftMm, double topMm, double widthMm, double heightMm, byte[]? png = null)
+    // flipVertical: samples stored bottom row first and drawn with a mirrored matrix, so the page looks the same.
+    public MiniPdf Image(double leftMm, double topMm, double widthMm, double heightMm, byte[]? png = null, bool flipVertical = false)
     {
         int width = 1, height = 1;
         byte[] rgb = [0x50, 0x50, 0x50];
@@ -54,7 +55,7 @@ internal sealed class MiniPdf
             {
                 for (var x = 0; x < width; x++)
                 {
-                    var c = bitmap.GetPixel(x, y);
+                    var c = bitmap.GetPixel(x, flipVertical ? height - 1 - y : y);
                     rgb[i++] = c.Red;
                     rgb[i++] = c.Green;
                     rgb[i++] = c.Blue;
@@ -68,7 +69,7 @@ internal sealed class MiniPdf
             zlib.Write(rgb);
         }
 
-        return Place(leftMm, topMm, widthMm, heightMm, width, height, "/FlateDecode", compressed.ToArray());
+        return Place(leftMm, topMm, widthMm, heightMm, width, height, "/FlateDecode", compressed.ToArray(), flipVertical);
     }
 
     /// <summary>Obraz JPEG wstawiony wprost z filtrem DCTDecode.</summary>
@@ -78,7 +79,7 @@ internal sealed class MiniPdf
         return Place(leftMm, topMm, widthMm, heightMm, info.Width, info.Height, "/DCTDecode", jpeg);
     }
 
-    private MiniPdf Place(double leftMm, double topMm, double widthMm, double heightMm, int width, int height, string filter, byte[] data)
+    private MiniPdf Place(double leftMm, double topMm, double widthMm, double heightMm, int width, int height, string filter, byte[] data, bool flipVertical = false)
     {
         var name = $"/Im{_imageObjects.Count + 1}";
         _imageObjects.Add(
@@ -86,7 +87,9 @@ internal sealed class MiniPdf
             + $"/Filter {filter} /Length {data.Length} >>\nstream\n" + Encoding.Latin1.GetString(data) + "\nendstream");
         var x = leftMm * PtPerMm;
         var y = _heightPt - (topMm + heightMm) * PtPerMm;
-        _content.Append(CultureInfo.InvariantCulture, $"q {widthMm * PtPerMm:0.###} 0 0 {heightMm * PtPerMm:0.###} {x:0.###} {y:0.###} cm {name} Do Q\n");
+        var h = heightMm * PtPerMm;
+        var (d, f) = flipVertical ? (-h, y + h) : (h, y);
+        _content.Append(CultureInfo.InvariantCulture, $"q {widthMm * PtPerMm:0.###} 0 0 {d:0.###} {x:0.###} {f:0.###} cm {name} Do Q\n");
         return this;
     }
 

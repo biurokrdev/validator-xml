@@ -39,9 +39,18 @@ internal static class LabelWindowChecker
         }
 
         var (image, reading) = found.Value;
+        var printed = reading.Number is { } decoded
+            ? PrintedNumber.Find(texts.Where(t => !claimedTexts.Contains(t)).ToList(), decoded.Normalized, image.Bounds)
+            : null;
+        if (printed is not null)
+        {
+            textsInWindow.RemoveAll(printed.Blocks.Contains);
+        }
+
+        var numberBounds = printed?.Bounds ?? reading.NumberOn(image.Bounds);
         var overflow = rules.RequireWholeLabelInWindow || image.Bounds.IntersectionArea(window.Area) <= 0
             ? CheckGeometry(image.Bounds, window, neighbours, role, issues)
-            : CheckNumberVisible(image.Bounds, reading, window, role, issues);
+            : CheckNumberVisible(image.Bounds, numberBounds, reading, window, role, issues);
         if (rules.ReadBarcode)
         {
             CheckContent(image.Bounds, reading, rules, role, issues);
@@ -55,7 +64,7 @@ internal static class LabelWindowChecker
                 role));
         }
 
-        var label = new DetectedLabel(image.Bounds, rules.ReadBarcode ? reading : null);
+        var label = new DetectedLabel(image.Bounds, rules.ReadBarcode ? reading : null, numberBounds);
         return new WindowCheckResult(role, window, WindowContent.RegisteredLabel, null, label, issues, overflow);
     }
 
@@ -145,12 +154,13 @@ internal static class LabelWindowChecker
         return overflow;
     }
 
-    // Partial mode: the label may stick out as long as the printed number is fully visible (with clearance)
+    // The printed number is taken from the PDF text layer when it is there (digits matching the barcode), otherwise
+    // from the label image. Partial mode: the label may stick out as long as the printed number is fully visible (with clearance)
     // and at least part of the bars shows through the window.
     private static WindowOverflow CheckNumberVisible(
-        RectangleMm bounds, LabelReading reading, AddressWindowSpec window, WindowRole role, List<ValidationIssue> issues)
+        RectangleMm bounds, RectangleMm? numberBounds, LabelReading reading, AddressWindowSpec window, WindowRole role, List<ValidationIssue> issues)
     {
-        if (reading.NumberOn(bounds) is not { } number)
+        if (numberBounds is not { } number)
         {
             issues.Add(new ValidationIssue(
                 IssueCodes.LabelNumberNotLocated, IssueSeverity.Inconclusive,

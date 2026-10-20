@@ -35,7 +35,8 @@ public sealed record LabelDto(
     RegisteredMailType? Kind,
     bool NumberIsValid,
     string? Symbology,
-    double? BarcodeModulePx);
+    double? BarcodeModulePx,
+    AreaDto? NumberBounds);
 
 public sealed record OverflowDto(double LeftMm, double TopMm, double RightMm, double BottomMm, string Description);
 
@@ -59,7 +60,8 @@ public sealed record ElementDto(
         w.Block is { } b ? new AddressDto(b.Lines, AreaDto.From(b.TextBounds), b.MinFontSizePt, b.MaxFontSizePt) : null,
         w.Label is { } l ? new LabelDto(
             AreaDto.From(l.Bounds), l.WidthPx, l.HeightPx, l.Number, l.HumanReadableNumber, l.Type, l.NumberIsValid, l.Symbology,
-            l.BarcodeModulePx is { } m ? Math.Round(m, 1) : null) : null,
+            l.BarcodeModulePx is { } m ? Math.Round(m, 1) : null,
+            l.NumberBounds is { } nb ? AreaDto.From(nb) : null) : null,
         w.Overflow.Any
             ? new OverflowDto(w.Overflow.LeftMm, w.Overflow.TopMm, w.Overflow.RightMm, w.Overflow.BottomMm, w.Overflow.Describe())
             : null,

@@ -192,7 +192,10 @@
       <dl class="geometry">
         <dt>Obszar okienka</dt><dd>{{ area(e.windowArea) }}</dd>
         @if (e.address; as a) { <dt>Tekst adresu</dt><dd>{{ area(a.textBounds) }}</dd> }
-        @if (e.label; as l) { <dt>Etykieta</dt><dd>{{ area(l.bounds) }} · obraz {{ l.widthPx }} × {{ l.heightPx }} px</dd> }
+        @if (e.label; as l) {
+          <dt>Etykieta</dt><dd>{{ area(l.bounds) }} · obraz {{ l.widthPx }} × {{ l.heightPx }} px</dd>
+          <dt>Numer</dt><dd data-testid="number-bounds">{{ l.numberBounds ? area(l.numberBounds) : 'nie wskazano' }}</dd>
+        }
       </dl>
     </details>
   </section>

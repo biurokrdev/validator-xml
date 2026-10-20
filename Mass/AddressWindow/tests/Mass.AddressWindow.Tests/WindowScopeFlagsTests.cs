@@ -143,6 +143,54 @@ public class WindowScopeFlagsTests
         Assert.InRange(number.Top, 65.5 + 12 * 0.75, 77.5);
     }
 
+    // Samples stored bottom row first and flipped back by the PDF matrix: the page looks normal, the pixels do not.
+    [Fact]
+    public void LabelStoredUpsideDownInPdf_IsReadInPageOrientation()
+    {
+        var pdf = Letter(Recipient).Image(29.5, 65.5, 48, 12, Label(48, 12), flipVertical: true).Build();
+
+        var result = _validator.Validate(pdf, WindowMode.Double, NumberVisible);
+
+        var label = result.For(WindowRole.Sender)!.Label!;
+        Assert.InRange(label.NumberBounds!.Value.Top, 65.5 + 12 * 0.6, 77.5);
+        Assert.InRange(label.BarcodeBounds!.Value.Top, 65.5, 67);
+        Assert.True(result.IsValid, string.Join(" | ", result.Issues));
+    }
+
+    // The label image holds only the R and the bars; the number under it is PDF text. The image starts 9 mm above
+    // the window, the printed number is inside it.
+    [Fact]
+    public void NumberPrintedAsPdfText_IsTakenFromTheTextLayer()
+    {
+        using var bitmap = SKBitmap.Decode(new RegisteredLabelRenderer().Render(new RegisteredLabelRequest
+        {
+            Number = "00359007730000329208",
+            Type = MailType.Domestic,
+            WidthMm = 52.7,
+            HeightMm = 19.1,
+            Dpi = 600,
+        }).Bytes);
+        using (var canvas = new SKCanvas(bitmap))
+        using (var white = new SKPaint { Color = SKColors.White })
+        {
+            canvas.DrawRect(0, bitmap.Height * 0.76f, bitmap.Width, bitmap.Height, white);
+        }
+
+        using var data = SKImage.FromBitmap(bitmap).Encode(SKEncodedImageFormat.Png, 100);
+        var pdf = Letter(Recipient)
+            .Image(24, 55, 52.7, 15, data.ToArray())
+            .Text(36, 71, 9, "(00) 3 5900773 0 00032920 8")
+            .Build();
+
+        var strict = _validator.Validate(pdf, WindowMode.Double).For(WindowRole.Sender)!;
+        var relaxed = _validator.Validate(pdf, WindowMode.Double, NumberVisible).For(WindowRole.Sender)!;
+
+        Assert.Equal(ValidationOutcome.Invalid, strict.Outcome);
+        Assert.True(relaxed.Outcome == ValidationOutcome.Valid, string.Join(" | ", relaxed.Issues) + $" | numer {relaxed.Label!.NumberBounds}");
+        Assert.InRange(relaxed.Label!.NumberBounds!.Value.Top, 70, 72);
+        Assert.DoesNotContain(IssueCodes.OtherTextInWindow, Codes(relaxed));
+    }
+
     [Fact]
     public void OversizedLabel_WithNumberInWindow_IsTooLargeByDefault_ButAcceptedWhenOnlyNumberMustFit()
     {

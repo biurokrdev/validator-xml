@@ -150,7 +150,7 @@ describe('LetterCheck', () => {
         label: element({
           windowName: 'okno nadawcy',
           address: null,
-          label: { bounds: { left: 29.5, top: 65.5, width: 48, height: 12 }, widthPx: 1134, heightPx: 283, number: '00759007731512000621', humanReadableNumber: '(00)75900773 1 51200062 1', kind: 'Domestic', numberIsValid: true, symbology: 'GS1-128', barcodeModulePx: 5 },
+          label: { bounds: { left: 29.5, top: 65.5, width: 48, height: 12 }, widthPx: 1134, heightPx: 283, number: '00759007731512000621', humanReadableNumber: '(00)75900773 1 51200062 1', kind: 'Domestic', numberIsValid: true, symbology: 'GS1-128', barcodeModulePx: 5, numberBounds: null },
         }),
       }),
     );
@@ -169,7 +169,7 @@ describe('LetterCheck', () => {
         status: 'Invalid',
         envelope: 'DoubleWindow',
         address: element({ status: 'Invalid', overflow: { leftMm: 0, topMm: 0, rightMm: 9.7, bottomMm: 0, description: 'z prawej o 9,7 mm' }, reasons: [{ code: 'ADDRESS_OUTSIDE_WINDOW', severity: 'Error', message: 'Adres wystaje.' }] }),
-        label: element({ status: 'Inconclusive', windowName: 'okno nadawcy', address: null, label: { bounds: { left: 29.5, top: 65.5, width: 48, height: 12 }, widthPx: 100, heightPx: 20, number: null, humanReadableNumber: null, kind: null, numberIsValid: false, symbology: null, barcodeModulePx: null }, reasons: [{ code: 'LABEL_UNREADABLE', severity: 'Inconclusive', message: 'Nie da się odczytać.' }] }),
+        label: element({ status: 'Inconclusive', windowName: 'okno nadawcy', address: null, label: { bounds: { left: 29.5, top: 65.5, width: 48, height: 12 }, widthPx: 100, heightPx: 20, number: null, humanReadableNumber: null, kind: null, numberIsValid: false, symbology: null, barcodeModulePx: null, numberBounds: null }, reasons: [{ code: 'LABEL_UNREADABLE', severity: 'Inconclusive', message: 'Nie da się odczytać.' }] }),
       }),
     );
     fixture.detectChanges();

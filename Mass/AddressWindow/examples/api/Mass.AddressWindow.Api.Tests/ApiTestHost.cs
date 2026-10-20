@@ -42,5 +42,6 @@ public class ApiTestHost(params (string Key, string Value)[] settings) : WebAppl
         (await response.Content.ReadFromJsonAsync<LetterInspectionResponse>(Json))!;
 }
 
-// xUnit class fixtures need a parameterless constructor: default configuration (mock returns PDF, conversion enabled).
-public sealed class DefaultApiTestHost : ApiTestHost;
+// xUnit class fixtures need a parameterless constructor. The rule flags are pinned to the library defaults so the
+// tests do not depend on what appsettings.json currently says.
+public sealed class DefaultApiTestHost() : ApiTestHost(("Envelope:WholeLabelInWindow", "true"), ("Envelope:RecipientOnlyInWindow", "false"));
