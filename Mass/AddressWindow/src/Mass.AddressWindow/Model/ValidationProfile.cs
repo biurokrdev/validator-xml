@@ -8,10 +8,17 @@ public sealed class ValidationProfile
 
     /// <summary>
     /// Wiersze adresu odbiorcy, który ma być w oknie adresata. Gdy podane, walidator szuka tego adresu na całej
-    /// stronie i zgłasza, gdy leży poza oknem albo różni się treścią. Bez nich potwierdza tylko, że w oknie
+    /// stronie (albo tylko w oknie, gdy <see cref="SearchRecipientOnlyInWindow"/>) i zgłasza, gdy leży poza oknem albo różni się treścią. Bez nich potwierdza tylko, że w oknie
     /// jest blok przypominający adres.
     /// </summary>
     public IReadOnlyList<string>? ExpectedRecipient { get; init; }
+
+    /// <summary>
+    /// <c>true</c>: adres odbiorcy jest szukany tylko w blokach tekstu, które zachodzą na okno adresata. Tekst w całości
+    /// poza oknem (stopka, nagłówek, treść) jest pomijany, więc nie zostanie uznany za adres leżący poza oknem.
+    /// Domyślnie <c>false</c>: szukanie na całej stronie, żeby wykryć adres w niewłaściwym miejscu.
+    /// </summary>
+    public bool SearchRecipientOnlyInWindow { get; init; }
 
     public AddressContentRules SenderRules { get; init; } = AddressContentRules.Sender;
 

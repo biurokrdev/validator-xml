@@ -19,12 +19,13 @@ internal static class WindowChecker
         IReadOnlyList<TextBlock> candidates,
         HashSet<TextBlock> claimed,
         IReadOnlyList<string>? expectedRecipient = null,
-        IReadOnlyList<NeighbourWindow>? neighbours = null)
+        IReadOnlyList<NeighbourWindow>? neighbours = null,
+        bool onlyInWindow = false)
     {
         var issues = new List<ValidationIssue>();
-        var pool = candidates.Where(c => !claimed.Contains(c)).ToList();
+        var pool = candidates.Where(c => !claimed.Contains(c) && (!onlyInWindow || Overlap(c, window.Area) > 0)).ToList();
         var block = expectedRecipient is { Count: > 0 }
-            ? SelectExpected(pool, expectedRecipient, window, role, issues)
+            ? SelectExpected(pool, expectedRecipient, window, role, issues, onlyInWindow)
             : SelectAddressLike(pool, window, role, issues);
 
         if (block is null)
@@ -83,7 +84,7 @@ internal static class WindowChecker
     }
 
     private static TextBlock? SelectExpected(
-        List<TextBlock> pool, IReadOnlyList<string> expected, AddressWindowSpec window, WindowRole role, List<ValidationIssue> issues)
+        List<TextBlock> pool, IReadOnlyList<string> expected, AddressWindowSpec window, WindowRole role, List<ValidationIssue> issues, bool onlyInWindow)
     {
         var best = pool
             .Select(c => (Block: c, Matched: AddressMatcher.MatchedLines(c, expected)))
@@ -99,7 +100,9 @@ internal static class WindowChecker
 
         issues.Add(new ValidationIssue(
             IssueCodes.AddressNotFound, IssueSeverity.Error,
-            $"Na pierwszej stronie nie ma adresu odbiorcy „{string.Join(" / ", expected)}”: żaden blok tekstu nie zawiera jego wierszy.",
+            onlyInWindow
+                ? $"W {window.Name} {window.Area} nie ma adresu odbiorcy „{string.Join(" / ", expected)}”: żaden blok tekstu w oknie nie zawiera jego wierszy."
+                : $"Na pierwszej stronie nie ma adresu odbiorcy „{string.Join(" / ", expected)}”: żaden blok tekstu nie zawiera jego wierszy.",
             role));
         return null;
     }

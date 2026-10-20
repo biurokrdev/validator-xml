@@ -13,6 +13,12 @@ public sealed class EnvelopeProfileOptions
     public string Note { get; set; } =
         "Profil demonstracyjny: wymiary okienek i założenie o składaniu kartki wymagają potwierdzenia biznesowego.";
 
+    // true: the recipient address is looked for only in text that overlaps the recipient window (a footer address is ignored).
+    public bool RecipientOnlyInWindow { get; set; }
+
+    // false: the R label may stick out of the window as long as its printed number is fully visible with part of the bars.
+    public bool WholeLabelInWindow { get; set; } = true;
+
     public EnvelopeLayout Layout => Profile switch
     {
         "C65TwoWindows" => EnvelopeLayouts.C65TwoWindows,

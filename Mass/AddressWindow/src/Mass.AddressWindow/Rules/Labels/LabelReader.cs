@@ -10,9 +10,14 @@ internal sealed record LabelReading(
     int HeightPx,
     Code128Reading? Barcode,
     RegisteredNumberInfo? Number,
-    string? Problem)
+    string? Problem,
+    LabelRegions? Regions = null)
 {
     public string Symbology => Barcode is { IsGs1: true } ? "GS1-128" : "Code 128";
+
+    public RectangleMm? BarcodeOn(RectangleMm imageBounds) => Regions?.Barcode.OnPage(imageBounds, WidthPx, HeightPx);
+
+    public RectangleMm? NumberOn(RectangleMm imageBounds) => Regions?.Number?.OnPage(imageBounds, WidthPx, HeightPx);
 }
 
 /// <summary>Czyta kod kreskowy z obrazu nalepki i rozpoznaje w nim numer nadawczy.</summary>
@@ -44,6 +49,6 @@ internal static class LabelReader
                 $"w obrazie {gray.Width}×{gray.Height} px ({pxPerMm.ToString("0.0", CultureInfo.GetCultureInfo("pl-PL"))} px/mm) nie ma czytelnego kodu Code 128");
         }
 
-        return new LabelReading(gray.Width, gray.Height, barcode, RegisteredNumberFormat.Parse(barcode.Text), null);
+        return new LabelReading(gray.Width, gray.Height, barcode, RegisteredNumberFormat.Parse(barcode.Text), null, LabelRegionLocator.Locate(gray, barcode));
     }
 }

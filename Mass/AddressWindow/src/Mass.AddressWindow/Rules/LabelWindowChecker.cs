@@ -39,7 +39,9 @@ internal static class LabelWindowChecker
         }
 
         var (image, reading) = found.Value;
-        var overflow = CheckGeometry(image.Bounds, window, neighbours, role, issues);
+        var overflow = rules.RequireWholeLabelInWindow || image.Bounds.IntersectionArea(window.Area) <= 0
+            ? CheckGeometry(image.Bounds, window, neighbours, role, issues)
+            : CheckNumberVisible(image.Bounds, reading, window, role, issues);
         if (rules.ReadBarcode)
         {
             CheckContent(image.Bounds, reading, rules, role, issues);
@@ -137,6 +139,57 @@ internal static class LabelWindowChecker
                 IssueCodes.LabelTooCloseToEdge, IssueSeverity.Error,
                 $"Nalepka R jest za blisko krawędzi: {window.Name} wymaga {GeometryRules.Mm(window.ClearanceMm)} odstępu, "
                 + $"brakuje: {tooClose.Describe()}. Kartka przesuwa się w kopercie i nalepka może zostać zasłonięta.",
+                role));
+        }
+
+        return overflow;
+    }
+
+    // Partial mode: the label may stick out as long as the printed number is fully visible (with clearance)
+    // and at least part of the bars shows through the window.
+    private static WindowOverflow CheckNumberVisible(
+        RectangleMm bounds, LabelReading reading, AddressWindowSpec window, WindowRole role, List<ValidationIssue> issues)
+    {
+        if (reading.NumberOn(bounds) is not { } number)
+        {
+            issues.Add(new ValidationIssue(
+                IssueCodes.LabelNumberNotLocated, IssueSeverity.Inconclusive,
+                "Nie udało się wskazać na nalepce R numeru wydrukowanego pod kodem kreskowym, więc nie wiadomo, czy jest widoczny w "
+                + $"{window.Name}. {(reading.Barcode is null ? "Kod kreskowy nie został odczytany. " : "")}Sprawdź nalepkę albo wymagaj całej nalepki w oknie.",
+                role));
+            return WindowOverflow.None;
+        }
+
+        var overflow = WindowOverflow.Of(window.Area, number);
+        if (overflow.Any)
+        {
+            issues.Add(new ValidationIssue(
+                IssueCodes.LabelNumberOutsideWindow, IssueSeverity.Error,
+                $"Numer nadawczy na nalepce R wychodzi poza {window.Name} ({overflow.Describe()}). Okno: {window.Area}, numer: {number}.",
+                role));
+        }
+        else if (WindowOverflow.Of(window.Area.Deflate(window.ClearanceMm), number) is { Any: true } tooClose)
+        {
+            issues.Add(new ValidationIssue(
+                IssueCodes.LabelTooCloseToEdge, IssueSeverity.Error,
+                $"Numer nadawczy na nalepce R jest za blisko krawędzi: {window.Name} wymaga {GeometryRules.Mm(window.ClearanceMm)} odstępu, "
+                + $"brakuje: {tooClose.Describe()}. Kartka przesuwa się w kopercie i numer może zostać zasłonięty.",
+                role));
+        }
+
+        if (reading.BarcodeOn(bounds) is { } bars && bars.IntersectionArea(window.Area.Deflate(window.ClearanceMm)) <= 0)
+        {
+            issues.Add(new ValidationIssue(
+                IssueCodes.LabelBarcodeNotVisible, IssueSeverity.Error,
+                $"W {window.Name} widać numer, ale nie widać kodu kreskowego nalepki R ({bars}).",
+                role));
+        }
+
+        if (!overflow.Any && WindowOverflow.Of(window.Area, bounds) is { Any: true } labelOverflow)
+        {
+            issues.Add(new ValidationIssue(
+                IssueCodes.LabelPartiallyVisible, IssueSeverity.Info,
+                $"Nalepka R wystaje poza {window.Name} ({labelOverflow.Describe()}); dopuszczalne, bo w oknie widać cały numer i część kodu kreskowego.",
                 role));
         }
 

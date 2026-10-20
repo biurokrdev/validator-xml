@@ -83,6 +83,10 @@ Aplikacja hostująca nie może mieć włączonego `InvariantGlobalization`: bibl
 | `LABEL_TYPE_NOT_ALLOWED` | błąd | numer jest krajowy, a reguły dopuszczają tylko zagraniczny (albo odwrotnie) |
 | `LABEL_NUMBER_MISMATCH` | błąd | numer na nalepce różni się od oczekiwanego (`RegisteredLabelRules.ExpectedNumber`) |
 | `LABEL_BARCODE_NOT_GS1` | ostrzeżenie | numer krajowy zakodowany jako zwykły Code 128 bez FNC1; skanery nie rozpoznają go jako SSCC |
+| `LABEL_NUMBER_OUTSIDE_WINDOW` | błąd | (tylko `RequireWholeLabelInWindow = false`) numer wydrukowany pod kodem wychodzi poza okno |
+| `LABEL_BARCODE_NOT_VISIBLE` | błąd | (tylko `RequireWholeLabelInWindow = false`) w oknie widać numer, ale żadnej części kodu kreskowego |
+| `LABEL_NUMBER_NOT_LOCATED` | nierozstrzygnięte | (tylko `RequireWholeLabelInWindow = false`) nie udało się wskazać numeru na obrazie nalepki |
+| `LABEL_PARTIALLY_VISIBLE` | informacja | (tylko `RequireWholeLabelInWindow = false`) nalepka wystaje poza okno, ale numer jest w nim w całości |
 | `LABEL_LOW_RESOLUTION` | ostrzeżenie | najwęższa kreska kodu ma w obrazie mniej niż 2,5 px: obraz został zmniejszony (Word przy zapisie do PDF zmniejsza obrazy do ok. 200 DPI) i wydruk może być nieostry |
 | `ADDRESS_OUTSIDE_WINDOW` | błąd | tekst wychodzi poza okno (komunikat podaje, z której strony i o ile mm) albo leży w całości poza nim, także w drugim oknie koperty |
 | `ADDRESS_TOO_CLOSE_TO_EDGE` | błąd | tekst jest w oknie, ale bliżej krawędzi niż `ClearanceMm` |
@@ -134,6 +138,7 @@ Reguły treści nalepki są w `ValidationProfile.LabelRules` (`RegisteredLabelRu
 | `ReadBarcode` | `true` | `false` sprawdza tylko obecność i położenie, bez odczytu kodu |
 | `AllowDomestic`, `AllowInternational` | `true`, `true` | dopuszczalne rodzaje numeru; niedopuszczalny daje `LABEL_TYPE_NOT_ALLOWED` |
 | `ExpectedNumber` | `null` | numer, który ma być na nalepce, w dowolnym zapisie (spacje, nawiasy, małe litery są pomijane); inny daje `LABEL_NUMBER_MISMATCH` |
+| `RequireWholeLabelInWindow` | `true` | `false`: wystarczy, że w oknie w pełni widać numer wydrukowany pod kodem (z odstępem od krawędzi) i choć część kodu kreskowego; nalepka może wystawać. Położenie numeru i kodu ustalane jest z obrazu, więc wymaga odczytu kodu |
 | `MinBarcodeModulePx` | 2,5 | poniżej tej szerokości najwęższej kreski (w pikselach obrazu) zgłaszane jest `LABEL_LOW_RESOLUTION` |
 
 ```csharp
@@ -161,6 +166,16 @@ var profile = new ValidationProfile { SenderWindowContent = WindowContent.Addres
 ## Konfiguracja
 
 Wszystko jest w `ValidationProfile`. Można go przekazać w konstruktorze walidatora (profil domyślny) albo w pojedynczym wywołaniu. `ExpectedRecipient` (wiersze adresu odbiorcy) włącza szukanie konkretnego adresu na całej stronie i porównanie treści; bez niego walidator potwierdza tylko blok przypominający adres.
+
+`SearchRecipientOnlyInWindow = true` zawęża szukanie adresu odbiorcy do tekstu, który zachodzi na okno adresata. Adres w stopce, nagłówku czy treści jest wtedy pomijany: walidator nie zgłosi „adres leży poza oknem”, tylko oceni to, co jest w oknie (a gdy podano `ExpectedRecipient` i w oknie go nie ma, zgłosi `ADDRESS_NOT_FOUND`). Domyślnie `false`, żeby wykryć adres wstawiony w złe miejsce strony.
+
+```csharp
+var profile = new ValidationProfile
+{
+    SearchRecipientOnlyInWindow = true,
+    LabelRules = new RegisteredLabelRules { RequireWholeLabelInWindow = false },
+};
+```
 
 ### Układ koperty
 

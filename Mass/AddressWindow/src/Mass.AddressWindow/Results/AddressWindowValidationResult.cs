@@ -30,6 +30,8 @@ public sealed class DetectedLabel
         BarcodeRead = reading is not null;
         WidthPx = reading?.WidthPx ?? 0;
         HeightPx = reading?.HeightPx ?? 0;
+        BarcodeBounds = reading?.BarcodeOn(bounds);
+        NumberBounds = reading?.NumberOn(bounds);
         if (reading is { Barcode: { } barcode, Number: { } number })
         {
             Symbology = reading.Symbology;
@@ -44,6 +46,12 @@ public sealed class DetectedLabel
 
     /// <summary>Położenie i rozmiar grafiki na stronie, w mm.</summary>
     public RectangleMm Bounds { get; }
+
+    /// <summary>Położenie kresek kodu na stronie, w mm; <c>null</c>, gdy kodu nie odczytano.</summary>
+    public RectangleMm? BarcodeBounds { get; }
+
+    /// <summary>Położenie numeru wydrukowanego pod kodem, w mm; <c>null</c>, gdy nie udało się go wskazać na obrazie.</summary>
+    public RectangleMm? NumberBounds { get; }
 
     /// <summary>Czy podjęto próbę odczytu kodu kreskowego (<see cref="RegisteredLabelRules.ReadBarcode"/>).</summary>
     public bool BarcodeRead { get; }

@@ -56,6 +56,35 @@ internal static class Code128Decoder
         return Vote(image, 48, DecodeRowFromRuns) ?? Vote(image, 16, DecodeRowBySampling);
     }
 
+    /// <summary>
+    /// Wiersze obrazu, z których da się odczytać podany tekst kodu: pierwszy i ostatni. Służy do ustalenia, gdzie na
+    /// nalepce jest kod kreskowy, a gdzie numer pod nim.
+    /// </summary>
+    public static (int Top, int Bottom, int Sample)? RowsWith(GrayImage image, string text)
+    {
+        return RowsWith(image, text, Math.Max(1, image.Height / 96), DecodeRowFromRuns)
+            ?? RowsWith(image, text, Math.Max(1, image.Height / 32), DecodeRowBySampling);
+    }
+
+    private static (int Top, int Bottom, int Sample)? RowsWith(GrayImage image, string text, int step, Func<GrayImage, int, bool, Code128Reading?> decodeRow)
+    {
+        int? top = null;
+        var bottom = 0;
+        var hits = new List<int>();
+        for (var y = 0; y < image.Height; y += step)
+        {
+            var hit = decodeRow(image, y, false)?.Text == text || decodeRow(image, y, true)?.Text == text;
+            if (hit)
+            {
+                top ??= y;
+                bottom = y;
+                hits.Add(y);
+            }
+        }
+
+        return top is null ? null : (top.Value, bottom, (top.Value + bottom) / 2 is var mid && hits.Contains(mid) ? mid : hits[hits.Count / 2]);
+    }
+
     private static Code128Reading? Vote(GrayImage image, int rowCount, Func<GrayImage, int, bool, Code128Reading?> decodeRow)
     {
         var votes = new Dictionary<(string Text, bool Gs1), (int Rows, double ModuleSum)>();

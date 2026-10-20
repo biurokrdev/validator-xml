@@ -81,4 +81,12 @@ public static class IssueCodes
     public const string LabelBarcodeNotGs1 = "LABEL_BARCODE_NOT_GS1";
 
     public const string LabelLowResolution = "LABEL_LOW_RESOLUTION";
+
+    public const string LabelNumberOutsideWindow = "LABEL_NUMBER_OUTSIDE_WINDOW";
+
+    public const string LabelNumberNotLocated = "LABEL_NUMBER_NOT_LOCATED";
+
+    public const string LabelBarcodeNotVisible = "LABEL_BARCODE_NOT_VISIBLE";
+
+    public const string LabelPartiallyVisible = "LABEL_PARTIALLY_VISIBLE";
 }

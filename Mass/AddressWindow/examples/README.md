@@ -57,6 +57,8 @@ Mock niczego nie udaje poza tym: nie waliduje DOCX bez PDF i nie zgaduje wyniku.
 | Sekcja | Klucz | Znaczenie |
 |---|---|---|
 | `Envelope` | `Profile` | układ koperty z biblioteki: `C65TwoWindows` (domyślny), `C65SingleWindow`, `Measured229x110SingleWindow` (koperta 229×110 zmierzona ręcznie, tylko jedno okienko), `DlTwoWindowsLeft`, `DlSingleWindowDin5008B`, `DlSingleWindowDin5008A` |
+| | `RecipientOnlyInWindow` | `true` = adres odbiorcy szukany tylko w tekście zachodzącym na okno adresata; adres w stopce czy nagłówku nie jest brany pod uwagę. Domyślnie `false` (cała strona) |
+| | `WholeLabelInWindow` | `false` = nalepka R może wystawać poza okno, jeśli widać w nim cały numer wydrukowany pod kodem i choć część kodu (`LABEL_PARTIALLY_VISIBLE` zamiast `LABEL_TOO_LARGE`). Domyślnie `true` |
 | | `Confirmed`, `Note` | `false` = profil demonstracyjny; wynik niesie `profile.confirmed: false` i tekst `Note` (ekran ich nie pokazuje; są dla integracji). Wymiary okienek C65 i założenie o składaniu kartki na trzy pochodzą ze specyfikacji w bibliotece i **wymagają potwierdzenia biznesowego** |
 | `External:Mock` | `LetterFormat` | `Pdf` albo `Docx`: format pisma zwracanego przez mock w wariancie 2, zawsze ten sam |
 | | `ConversionEnabled` | `false` symuluje niedostępną usługę konwersji: DOCX dostaje `503` |

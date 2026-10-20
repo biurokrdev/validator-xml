@@ -68,7 +68,8 @@ public sealed class LetterInspectionService(
         {
             Layout = layout,
             ExpectedRecipient = expectedRecipient,
-            LabelRules = new RegisteredLabelRules { ExpectedNumber = expectedNumber },
+            SearchRecipientOnlyInWindow = _profile.RecipientOnlyInWindow,
+            LabelRules = new RegisteredLabelRules { ExpectedNumber = expectedNumber, RequireWholeLabelInWindow = _profile.WholeLabelInWindow },
         };
         var mode = envelope == EnvelopeType.DoubleWindow ? WindowMode.Double : WindowMode.Single;
 

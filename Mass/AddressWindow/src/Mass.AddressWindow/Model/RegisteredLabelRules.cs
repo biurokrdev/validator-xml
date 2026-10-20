@@ -41,5 +41,13 @@ public sealed class RegisteredLabelRules
     /// </summary>
     public double MinBarcodeModulePx { get; init; } = 2.5;
 
+    /// <summary>
+    /// <c>true</c> (domyślnie): cała nalepka musi mieścić się w oknie. <c>false</c>: wystarczy, że w oknie w pełni widać
+    /// numer nadawczy wydrukowany pod kodem i choć część kodu kreskowego; nalepka może wystawać poza okno
+    /// (zgłoszenie informacyjne <c>LABEL_PARTIALLY_VISIBLE</c> zamiast błędu <c>LABEL_TOO_LARGE</c>).
+    /// Położenie numeru ustala się z obrazu, więc tryb wymaga odczytu kodu (<see cref="ReadBarcode"/>).
+    /// </summary>
+    public bool RequireWholeLabelInWindow { get; init; } = true;
+
     public static RegisteredLabelRules Default { get; } = new();
 }

@@ -67,7 +67,7 @@ public sealed class PdfAddressWindowValidator : IPdfAddressWindowValidator
         {
             WindowChecker.Check(
                 WindowRole.Recipient, layout.RecipientWindow, profile.RecipientRules, candidates, claimed,
-                profile.ExpectedRecipient, senderNeighbours),
+                profile.ExpectedRecipient, senderNeighbours, profile.SearchRecipientOnlyInWindow),
         };
         if (mode == WindowMode.Double)
         {
