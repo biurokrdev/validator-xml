@@ -21,7 +21,10 @@ internal sealed class MiniPdf
         _rotate = rotate;
     }
 
-    public MiniPdf Text(double leftMm, double topMm, double fontPt, params string[] lines)
+    public MiniPdf Text(double leftMm, double topMm, double fontPt, params string[] lines) => Text(leftMm, topMm, fontPt, 100, lines);
+
+    // horizontalScalePercent below 100 condenses the glyphs (Tz), like a barcode font that is tall and narrow.
+    public MiniPdf Text(double leftMm, double topMm, double fontPt, int horizontalScalePercent, params string[] lines)
     {
         var lineHeightMm = fontPt * 1.2 / PtPerMm;
         for (var i = 0; i < lines.Length; i++)
@@ -29,7 +32,9 @@ internal sealed class MiniPdf
             var baselineTopMm = topMm + i * lineHeightMm + fontPt * 0.72 / PtPerMm;
             var x = leftMm * PtPerMm;
             var y = _heightPt - baselineTopMm * PtPerMm;
-            _content.Append(CultureInfo.InvariantCulture, $"BT /F1 {fontPt} Tf 1 0 0 1 {x:0.##} {y:0.##} Tm ({Escape(lines[i])}) Tj ET\n");
+            // Text state persists past ET, so the scaling is set and reset inside the same text object.
+            var (scale, reset) = horizontalScalePercent == 100 ? ("", "") : ($"{horizontalScalePercent} Tz ", " 100 Tz");
+            _content.Append(CultureInfo.InvariantCulture, $"BT /F1 {fontPt} Tf {scale}1 0 0 1 {x:0.##} {y:0.##} Tm ({Escape(lines[i])}) Tj{reset} ET\n");
         }
 
         return this;

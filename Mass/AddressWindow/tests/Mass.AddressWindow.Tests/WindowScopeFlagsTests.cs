@@ -191,6 +191,40 @@ public class WindowScopeFlagsTests
         Assert.DoesNotContain(IssueCodes.OtherTextInWindow, Codes(relaxed));
     }
 
+    // The bars are typed with a barcode font: a text line of the same digits, as tall as the bars, sits over the
+    // image. The printed number is the small line under it, not that tall one.
+    [Fact]
+    public void BarcodeFontTextOverTheBars_IsNotTakenForTheNumber()
+    {
+        using var bitmap = SKBitmap.Decode(new RegisteredLabelRenderer().Render(new RegisteredLabelRequest
+        {
+            Number = "00359007730000329208",
+            Type = MailType.Domestic,
+            WidthMm = 52.7,
+            HeightMm = 19.1,
+            Dpi = 600,
+        }).Bytes);
+        using (var canvas = new SKCanvas(bitmap))
+        using (var white = new SKPaint { Color = SKColors.White })
+        {
+            canvas.DrawRect(0, bitmap.Height * 0.76f, bitmap.Width, bitmap.Height, white);
+        }
+
+        using var data = SKImage.FromBitmap(bitmap).Encode(SKEncodedImageFormat.Png, 100);
+        // Condensed to the width of the bars (a barcode font is tall and narrow), so the line stays inside the label.
+        var pdf = Letter(Recipient)
+            .Image(24, 55, 52.7, 15, data.ToArray())
+            .Text(36, 55, 40, 24, "00359007730000329208")
+            .Text(36, 71, 9, "(00) 3 5900773 0 00032920 8")
+            .Build();
+
+        var relaxed = _validator.Validate(pdf, WindowMode.Double, NumberVisible).For(WindowRole.Sender)!;
+
+        Assert.True(relaxed.Outcome == ValidationOutcome.Valid, string.Join(" | ", relaxed.Issues) + $" | numer {relaxed.Label!.NumberBounds}");
+        Assert.InRange(relaxed.Label!.NumberBounds!.Value.Top, 70, 72);
+        Assert.DoesNotContain(IssueCodes.OtherTextInWindow, Codes(relaxed));
+    }
+
     [Fact]
     public void OversizedLabel_WithNumberInWindow_IsTooLargeByDefault_ButAcceptedWhenOnlyNumberMustFit()
     {

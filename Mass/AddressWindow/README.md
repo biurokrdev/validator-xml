@@ -138,7 +138,7 @@ Reguły treści nalepki są w `ValidationProfile.LabelRules` (`RegisteredLabelRu
 | `ReadBarcode` | `true` | `false` sprawdza tylko obecność i położenie, bez odczytu kodu |
 | `AllowDomestic`, `AllowInternational` | `true`, `true` | dopuszczalne rodzaje numeru; niedopuszczalny daje `LABEL_TYPE_NOT_ALLOWED` |
 | `ExpectedNumber` | `null` | numer, który ma być na nalepce, w dowolnym zapisie (spacje, nawiasy, małe litery są pomijane); inny daje `LABEL_NUMBER_MISMATCH` |
-| `RequireWholeLabelInWindow` | `true` | `false`: wystarczy, że w oknie w pełni widać numer wydrukowany pod kodem (z odstępem od krawędzi) i choć część kodu kreskowego; nalepka może wystawać. Położenie numeru i kodu ustalane jest z obrazu, więc wymaga odczytu kodu |
+| `RequireWholeLabelInWindow` | `true` | `false`: wystarczy, że w oknie w pełni widać numer wydrukowany pod kodem (z odstępem od krawędzi) i choć część kodu kreskowego; nalepka może wystawać. Numer jest szukany najpierw w tekście PDF przy nalepce (wiersz o wysokości cyfr z cyframi numeru z kodu; wiersz czcionki kreskowej, wysoki jak kreski, jest pomijany), a gdy go tam nie ma, w obrazie nalepki jako najniższy pas druku pod kreskami. Wymaga odczytu kodu; wynik daje `DetectedLabel.NumberBounds` i `BarcodeBounds` |
 | `MinBarcodeModulePx` | 2,5 | poniżej tej szerokości najwęższej kreski (w pikselach obrazu) zgłaszane jest `LABEL_LOW_RESOLUTION` |
 
 ```csharp
