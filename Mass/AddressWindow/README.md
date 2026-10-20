@@ -173,6 +173,8 @@ Domyślny układ to **koperta C65 229×114 mm** według specyfikacji dostawcy:
 
 Okno adresata jest takie samo w obu kopertach. Tryb `Single` na profilu domyślnym sprawdza więc poprawnie pisma do obu rodzajów kopert.
 
+Jest też układ z koperty zmierzonej ręcznie, innej niż C65: `EnvelopeLayouts.Measured229x110SingleWindow` (229×110 mm, okno 100×40 mm, 25 mm od prawej, 29 mm od dołu; kartka 209×99 mm, luz 20×11 mm). Obszar strony widoczny zawsze: x 104–184, y 41–70 mm, tekst musi zmieścić się w x 105–183, y 42–69. Tylko jedno okienko.
+
 Okna podaje się tak jak w specyfikacji koperty, a biblioteka przelicza je na pierwszą stronę pisma (`EnvelopeLayout.FromEnvelope`):
 
 ```csharp

@@ -24,6 +24,17 @@ public class EnvelopeLayoutTests
     }
 
     [Fact]
+    public void Measured229x110_MapsWindowOntoAlwaysVisibleArea()
+    {
+        var layout = EnvelopeLayouts.Measured229x110SingleWindow;
+
+        // Window on the envelope: x 104–204, y 41–81. Sheet play 20×11 mm cuts the far right and the bottom.
+        Assert.Equal(new RectangleMm(104, 41, 80, 29), layout.RecipientWindow.Area);
+        Assert.Equal(1.0, layout.RecipientWindow.ClearanceMm);
+        Assert.False(layout.SupportsDoubleWindow);
+    }
+
+    [Fact]
     public void SingleWindowLayout_RejectsDoubleWindowMode()
     {
         var profile = new ValidationProfile { Layout = EnvelopeLayouts.C65SingleWindow };

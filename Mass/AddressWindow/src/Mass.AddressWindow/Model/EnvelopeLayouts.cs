@@ -16,6 +16,16 @@ public static class EnvelopeLayouts
     public static EnvelopeLayout C65TwoWindows { get; } =
         EnvelopeLayout.FromEnvelope("C65, dwa okienka", C65Width, C65Height, C65RecipientWindow, C65SenderWindow);
 
+    // Koperta zmierzona ręcznie (nie C65: 229×110 mm). Okno 100×40 mm, 25 mm od prawej, 29 mm od dołu i 41 mm od góry.
+    // Kartka zmierzona na 209 mm szerokości, więc luz w kopercie to 20×11 mm; kartka „lata”, stąd LetterPlay.AnyPosition.
+    public static EnvelopeLayout Measured229x110SingleWindow { get; } =
+        EnvelopeLayout.FromEnvelope(
+            "229×110, jedno okienko (pomiar)",
+            envelopeWidth: 229,
+            envelopeHeight: 110,
+            new EnvelopeWindow(Width: 100, Height: 40, FromRight: 25, FromBottom: 29),
+            sheetWidth: 209);
+
     public static AddressWindowSpec RecipientDin5008B { get; } =
         new("okno adresata (DIN 5008 B)", new RectangleMm(20, 45, 85, 45));
 

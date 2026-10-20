@@ -17,6 +17,7 @@ public sealed class EnvelopeProfileOptions
     {
         "C65TwoWindows" => EnvelopeLayouts.C65TwoWindows,
         "C65SingleWindow" => EnvelopeLayouts.C65SingleWindow,
+        "Measured229x110SingleWindow" => EnvelopeLayouts.Measured229x110SingleWindow,
         "DlTwoWindowsLeft" => EnvelopeLayouts.DlTwoWindowsLeft,
         "DlSingleWindowDin5008B" => EnvelopeLayouts.DlSingleWindowDin5008B,
         "DlSingleWindowDin5008A" => EnvelopeLayouts.DlSingleWindowDin5008A,
