@@ -24,23 +24,31 @@ internal static class LabelRegionLocator
 
     public static LabelRegions? Locate(GrayImage image, Code128Reading barcode)
     {
-        if (Code128Decoder.RowsWith(image, barcode.Text) is not var (top, bottom))
+        if (Code128Decoder.RowsWith(image, barcode.Text) is not var (top, bottom, sample))
         {
             return null;
         }
 
-        var (left, right) = BarcodeColumns(image.Row((top + bottom) / 2), barcode.ModulePx);
+        var (left, right) = BarcodeColumns(image.Row(sample), barcode.ModulePx);
         if (right < left)
         {
             return null;
         }
 
-        // Rows next to the decodable ones still carry the bars (anti-aliased ends, rows skipped by the scan step).
-        var mask = DarkColumns(image.Row((top + bottom) / 2), left, right);
-        while (top > 0 && LooksLikeBars(image.Row(top - 1), mask, left, right)) top--;
-        while (bottom < image.Height - 1 && LooksLikeBars(image.Row(bottom + 1), mask, left, right)) bottom++;
+        // The bars may continue past the decodable rows and even past a break across them (a printed stripe, a text
+        // overlay), so the barcode ends at the last row that still carries the bar pattern, not at the first gap.
+        var mask = DarkColumns(image.Row(sample), left, right);
+        for (var y = top - 1; y >= 0; y--)
+        {
+            if (LooksLikeBars(image.Row(y), mask, left, right)) top = y;
+        }
 
-        return new LabelRegions(new PixelRect(left, top, right, bottom), NumberBelow(image, bottom + 1));
+        for (var y = bottom + 1; y < image.Height; y++)
+        {
+            if (LooksLikeBars(image.Row(y), mask, left, right)) bottom = y;
+        }
+
+        return new LabelRegions(new PixelRect(left, top, right, bottom), NumberAtBottom(image, mask, left, right, bottom));
     }
 
     // The barcode is the largest cluster of dark runs whose gaps are narrower than the quiet zone; this leaves out
@@ -78,7 +86,7 @@ internal static class LabelRegionLocator
         return mask;
     }
 
-    private static bool LooksLikeBars(ReadOnlySpan<byte> row, bool[] mask, int left, int right)
+    private static bool LooksLikeBars(ReadOnlySpan<byte> row, bool[] mask, int left, int right, double share = 0.8)
     {
         int matching = 0, total = 0;
         for (var x = left; x <= right; x++)
@@ -88,41 +96,39 @@ internal static class LabelRegionLocator
             if (isBar && row[x] < Dark) matching++;
         }
 
-        return total > 0 && matching >= total * 0.8;
+        return total > 0 && matching >= total * share;
     }
 
-    // First band of ink below the bars. A band of one or two rows touching the bars is their blurred end, not text.
-    private static PixelRect? NumberBelow(GrayImage image, int fromRow)
+    // The printed number is the lowest band of ink: walk up from the bottom edge of the image, skip blank rows, then
+    // take ink rows until a blank row or a row that carries the bars. Walking up instead of down from the bars keeps
+    // the result right even when only part of the bars could be decoded or a stripe runs across them.
+    private static PixelRect? NumberAtBottom(GrayImage image, bool[] mask, int barLeft, int barRight, int barBottom)
     {
-        var y = fromRow;
-        while (y < image.Height)
+        var y = image.Height - 1;
+        while (y > barBottom && !HasInk(image.Row(y))) y--;
+        if (y <= barBottom)
         {
-            while (y < image.Height && !HasInk(image.Row(y))) y++;
-            if (y >= image.Height)
+            return null;
+        }
+
+        int bottom = y, left = image.Width, right = -1;
+        for (; y > barBottom; y--)
+        {
+            var row = image.Row(y);
+            if (!HasInk(row) || LooksLikeBars(row, mask, barLeft, barRight, 0.6))
             {
-                return null;
+                break;
             }
 
-            int top = y, left = image.Width, right = -1;
-            for (; y < image.Height && HasInk(image.Row(y)); y++)
+            for (var x = 0; x < row.Length; x++)
             {
-                var row = image.Row(y);
-                for (var x = 0; x < row.Length; x++)
-                {
-                    if (row[x] >= Dark) continue;
-                    if (x < left) left = x;
-                    if (x > right) right = x;
-                }
-            }
-
-            var barRemnant = top == fromRow && y - top <= 2;
-            if (!barRemnant && right >= left)
-            {
-                return new PixelRect(left, top, right, y - 1);
+                if (row[x] >= Dark) continue;
+                if (x < left) left = x;
+                if (x > right) right = x;
             }
         }
 
-        return null;
+        return right < left ? null : new PixelRect(left, y + 1, right, bottom);
     }
 
     private static bool HasInk(ReadOnlySpan<byte> row)
