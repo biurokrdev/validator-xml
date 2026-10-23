@@ -1,0 +1,31 @@
+{
+  "manifest_version": 3,
+  "name": "LiczMiCzas v2",
+  "version": "2.0.0",
+  "description": "Timer dnia pracy i zadań z Azure Boards – jako wtyczka Chrome, z logowaniem SSO do Azure DevOps.",
+  "icons": {
+    "16": "icons/icon16.png",
+    "32": "icons/icon32.png",
+    "48": "icons/icon48.png",
+    "128": "icons/icon128.png"
+  },
+  "action": {
+    "default_title": "LiczMiCzas v2 – otwórz aplikację",
+    "default_icon": {
+      "16": "icons/icon16.png",
+      "32": "icons/icon32.png",
+      "48": "icons/icon48.png"
+    }
+  },
+  "background": {
+    "service_worker": "background.js"
+  },
+  "permissions": ["tabs"],
+  "host_permissions": [
+    "https://dev.azure.com/*",
+    "https://*.visualstudio.com/*"
+  ],
+  "content_security_policy": {
+    "extension_pages": "script-src 'self'; object-src 'self'; connect-src 'self' https://dev.azure.com https://*.visualstudio.com"
+  }
+}

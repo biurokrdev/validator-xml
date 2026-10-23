@@ -1,0 +1,694 @@
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <!-- Wtyczka Chrome (Manifest V3): skrypty tylko z plików (app.js, azure.js), a jedyne dozwolone połączenia sieciowe to Azure DevOps – zob. content_security_policy w manifest.json. -->
+  <meta name="referrer" content="no-referrer" />
+  <title>LiczMiCzas v2 – Timer zadań Azure Boards</title>
+  <link rel="stylesheet" href="app.css" />
+  <script src="theme-init.js"></script>
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <button type="button" class="btn icon-btn" id="backlog-toggle" title="Lista zadań – wyszukaj zadanie i wznów je bez wpisywania od nowa" aria-label="Lista zadań" aria-expanded="false" aria-controls="backlog">
+        <svg viewBox="0 0 20 20" width="18" height="18" fill="currentColor" aria-hidden="true"><path d="M3 4.75A.75.75 0 0 1 3.75 4h12.5a.75.75 0 0 1 0 1.5H3.75A.75.75 0 0 1 3 4.75zm0 5.25a.75.75 0 0 1 .75-.75h12.5a.75.75 0 0 1 0 1.5H3.75A.75.75 0 0 1 3 10zm.75 4.5a.75.75 0 0 0 0 1.5h12.5a.75.75 0 0 0 0-1.5H3.75z"/></svg>
+      </button>
+      <span class="logo" aria-hidden="true">
+        <svg viewBox="0 0 16 16" width="18" height="18"><path fill="#fff" d="M8 1.5a6.5 6.5 0 1 0 0 13 6.5 6.5 0 0 0 0-13zM8 3a5 5 0 1 1 0 10A5 5 0 0 1 8 3zm-.75 2v3.31l2.47 1.48.77-1.28-1.74-1.04V5h-1.5z"/></svg>
+      </span>
+      <nav class="breadcrumb" aria-label="Nawigacja">
+        <span class="crumb org">LiczMiCzas v2</span>
+      </nav>
+    </div>
+    <div class="topbar-center">
+      <div class="iteration">
+        <span id="iteration-label">Iteration:</span>
+        <!-- combo: wpisz fragment nazwy sprintu, żeby zawęzić listę; strzałka rozwija całą -->
+        <div class="combo" id="sprint-combo">
+          <input type="text" id="sprint-input" placeholder="— sprint —" autocomplete="off" spellcheck="false" role="combobox" aria-expanded="false" aria-controls="sprint-pop" aria-labelledby="iteration-label" title="Sprint z Azure DevOps – jego User Story i Twoje taski trafiają na listę zadań (bieżący i zakończone). Wpisz fragment nazwy, żeby wyszukać." />
+          <button type="button" class="btn icon-btn combo-toggle" id="sprint-toggle" title="Rozwiń listę sprintów" aria-label="Rozwiń listę sprintów" tabindex="-1">
+            <svg viewBox="0 0 20 20" width="16" height="16" fill="currentColor" aria-hidden="true"><path d="M5.22 7.72a.75.75 0 0 1 1.06 0L10 11.44l3.72-3.72a.75.75 0 1 1 1.06 1.06l-4.25 4.25a.75.75 0 0 1-1.06 0L5.22 8.78a.75.75 0 0 1 0-1.06z"/></svg>
+          </button>
+          <ul class="combo-pop" id="sprint-pop" role="listbox" hidden></ul>
+        </div>
+        <button type="button" class="btn icon-btn" id="sprint-refresh" title="Pobierz z Azure DevOps (SSO): sprinty, User Story i Twoje taski" aria-label="Pobierz z Azure">
+          <svg viewBox="0 0 20 20" width="18" height="18" fill="currentColor" aria-hidden="true"><path d="M10 2.75a.75.75 0 0 1 .75.75v7.19l2.22-2.22a.75.75 0 1 1 1.06 1.06l-3.5 3.5a.75.75 0 0 1-1.06 0l-3.5-3.5a.75.75 0 1 1 1.06-1.06l2.22 2.22V3.5a.75.75 0 0 1 .75-.75zM3.5 13.25a.75.75 0 0 1 .75.75v1.5c0 .14.11.25.25.25h11a.25.25 0 0 0 .25-.25V14a.75.75 0 0 1 1.5 0v1.5a1.75 1.75 0 0 1-1.75 1.75h-11A1.75 1.75 0 0 1 2.75 15.5V14a.75.75 0 0 1 .75-.75z"/></svg>
+        </button>
+        <button type="button" class="btn icon-btn azure-push" id="azure-push" title="Wyślij do Azure DevOps wszystkie niezsynchronizowane taski: nowe pod User Story powstaną w Azure, pozostałym zapisze się Completed Work (suma czasu)" aria-label="Wyślij do Azure">
+          <svg viewBox="0 0 20 20" width="18" height="18" fill="currentColor" aria-hidden="true"><path d="M17.6 2.4a.75.75 0 0 1 .17.8l-5.5 14a.75.75 0 0 1-1.38.06l-2.6-5.5-5.5-2.6a.75.75 0 0 1 .06-1.38l14-5.5a.75.75 0 0 1 .75.12zM9.4 11.66l1.8 3.8 3.67-9.33-5.47 5.53zm-1.06-1.06l5.53-5.47-9.33 3.67 3.8 1.8z"/></svg>
+          <span class="pend" id="azure-pending" hidden></span>
+        </button>
+      </div>
+    </div>
+    <div class="topbar-right">
+      <div class="clock">
+        <span id="clock-date"></span>
+        <span id="clock-time"></span>
+      </div>
+      <button type="button" class="btn icon-btn" id="settings-open" title="Ustawienia" aria-label="Ustawienia">
+        <svg viewBox="0 0 20 20" width="18" height="18" fill="currentColor"><path d="M8.6 1.5a1 1 0 0 0-1 .85l-.25 1.7a6.6 6.6 0 0 0-1.6.93l-1.6-.64a1 1 0 0 0-1.23.43l-1.4 2.43a1 1 0 0 0 .23 1.28l1.36 1.06a6.7 6.7 0 0 0 0 1.85l-1.36 1.06a1 1 0 0 0-.23 1.28l1.4 2.43a1 1 0 0 0 1.23.43l1.6-.64c.49.38 1.03.7 1.6.93l.25 1.7a1 1 0 0 0 1 .85h2.8a1 1 0 0 0 1-.85l.25-1.7c.57-.23 1.11-.55 1.6-.93l1.6.64a1 1 0 0 0 1.23-.43l1.4-2.43a1 1 0 0 0-.23-1.28l-1.36-1.06a6.7 6.7 0 0 0 0-1.85l1.36-1.06a1 1 0 0 0 .23-1.28l-1.4-2.43a1 1 0 0 0-1.23-.43l-1.6.64a6.6 6.6 0 0 0-1.6-.93l-.25-1.7a1 1 0 0 0-1-.85H8.6zM10 7a3 3 0 1 1 0 6 3 3 0 0 1 0-6z"/></svg>
+      </button>
+      <button type="button" class="btn icon-btn" id="theme-toggle" title="Przełącz motyw jasny / ciemny" aria-label="Przełącz motyw">
+        <svg class="icon-sun" viewBox="0 0 20 20" width="18" height="18" fill="currentColor"><path d="M10 6a4 4 0 1 1 0 8 4 4 0 0 1 0-8zm0-4.5a.75.75 0 0 1 .75.75v1.5a.75.75 0 0 1-1.5 0v-1.5A.75.75 0 0 1 10 1.5zm0 15a.75.75 0 0 1 .75.75v1.5a.75.75 0 0 1-1.5 0v-1.5a.75.75 0 0 1 .75-.75zM1.5 10a.75.75 0 0 1 .75-.75h1.5a.75.75 0 0 1 0 1.5h-1.5A.75.75 0 0 1 1.5 10zm15 0a.75.75 0 0 1 .75-.75h1.5a.75.75 0 0 1 0 1.5h-1.5a.75.75 0 0 1-.75-.75zM3.99 3.99a.75.75 0 0 1 1.06 0l1.06 1.06a.75.75 0 0 1-1.06 1.06L3.99 5.05a.75.75 0 0 1 0-1.06zm9.9 9.9a.75.75 0 0 1 1.06 0l1.06 1.06a.75.75 0 1 1-1.06 1.06l-1.06-1.06a.75.75 0 0 1 0-1.06zm2.12-9.9a.75.75 0 0 1 0 1.06l-1.06 1.06a.75.75 0 0 1-1.06-1.06l1.06-1.06a.75.75 0 0 1 1.06 0zm-9.9 9.9a.75.75 0 0 1 0 1.06l-1.06 1.06a.75.75 0 0 1-1.06-1.06l1.06-1.06a.75.75 0 0 1 1.06 0z"/></svg>
+        <svg class="icon-moon" viewBox="0 0 20 20" width="18" height="18" fill="currentColor"><path d="M11.5 2.5a7.5 7.5 0 1 0 6 12 6 6 0 0 1-6-12z"/></svg>
+      </button>
+    </div>
+  </header>
+
+  <!-- Powiadomienia (synchronizacja z Azure, wysyłka): znikają po 10 s, X zamyka od razu -->
+  <div class="toasts" id="toasts" aria-live="polite"></div>
+
+  <!-- Wysuwany panel: lista zadań (rejestr ze stanami New / Active / Closed) -->
+  <aside class="backlog" id="backlog" aria-label="Lista zadań" hidden>
+    <div class="backlog-head">
+      <h2>Lista zadań <span class="muted" id="backlog-count"></span></h2>
+      <button type="button" class="btn small" id="backlog-clear" title="Usuwa z listy zadania bez wpisów, a te z wpisami (ich czas musi zostać) oznacza jako Closed">Wyczyść listę</button>
+    </div>
+    <div class="filter-bar">
+      <svg class="filter-icon" viewBox="0 0 20 20" width="16" height="16" fill="currentColor" aria-hidden="true"><path d="M8.5 3a5.5 5.5 0 0 1 4.38 8.82l4.15 4.15a.75.75 0 0 1-1.06 1.06l-4.15-4.15A5.5 5.5 0 1 1 8.5 3zm0 1.5a4 4 0 1 0 0 8 4 4 0 0 0 0-8z"/></svg>
+      <input type="search" id="backlog-search" placeholder="Szukaj po Task (Azure) lub tytule" autocomplete="off" spellcheck="false" />
+    </div>
+    <div class="backlog-tools">
+      <label class="backlog-opt"><input type="checkbox" id="backlog-closed" /> pokaż też zamknięte (Closed)</label>
+    </div>
+    <details class="sprint-stories" id="sprint-stories" hidden>
+      <summary>User Story w sprincie <span class="muted" id="sprint-stories-count"></span></summary>
+      <ul id="sprint-stories-list"></ul>
+    </details>
+    <ul class="backlog-list" id="backlog-list"></ul>
+    <p class="muted small" id="backlog-empty" hidden></p>
+    <div class="backlog-foot">
+      <button type="button" class="btn backlog-collapse" id="backlog-close" title="Zwiń listę zadań (Esc albo kliknięcie poza panelem)">
+        <svg viewBox="0 0 20 20" width="18" height="18" fill="currentColor" aria-hidden="true"><path d="M10.28 4.22a.75.75 0 0 1 0 1.06L5.56 10l4.72 4.72a.75.75 0 1 1-1.06 1.06l-5.25-5.25a.75.75 0 0 1 0-1.06l5.25-5.25a.75.75 0 0 1 1.06 0zm6 0a.75.75 0 0 1 0 1.06L11.56 10l4.72 4.72a.75.75 0 1 1-1.06 1.06l-5.25-5.25a.75.75 0 0 1 0-1.06l5.25-5.25a.75.75 0 0 1 1.06 0z"/></svg>
+        Zwiń
+      </button>
+    </div>
+  </aside>
+
+  <main class="layout">
+    <!-- LEWA KOLUMNA -->
+    <div class="col">
+      <!-- Zakładki głównego widoku: Taski (formularz + oś czasu) | UserStory (sama lista historyjek ze sprintu z ich taskami) -->
+      <div class="main-tabs" role="tablist" aria-label="Widok główny">
+        <button type="button" class="tab active" role="tab" id="mtab-tasks" data-tab="tasks" aria-selected="true">Taski</button>
+        <button type="button" class="tab" role="tab" id="mtab-stories" data-tab="stories" aria-selected="false">UserStory</button>
+      </div>
+      <!-- Zadanie (formularz) -->
+      <section class="panel" id="new-task-panel">
+        <div class="activity-head form-head">
+          <h2>Zadanie</h2>
+          <div class="head-switches">
+          <label class="switch" id="f-mine-switch" hidden title="Włączone: wyszukiwarka User Story podpowiada tylko historyjki sprintu przypisane do Ciebie. Wyłączone: wszystkie historyjki sprintu, bez względu na osobę.">
+            <input type="checkbox" id="f-mine" role="switch" checked /><span class="switch-track" aria-hidden="true"></span><span>Moje UserStory</span>
+          </label>
+          <label class="switch" id="f-story-switch" title="Task pod User Story ze sprintu wybranego w górnej belce. Taki task przy eksporcie powstaje w Azure jako nowy – tytuł jest wymagany, numer Task (Azure) nada Azure.">
+            <input type="checkbox" id="f-story-on" role="switch" /><span class="switch-track" aria-hidden="true"></span><span>Wskaż User Story</span>
+          </label>
+          <label class="switch" title="Domyślnie zadanie startuje teraz. Włącz, aby podać godzinę rozpoczęcia (i ewentualnie zakończenia) – np. dla pracy, której nie zarejestrowałeś na bieżąco.">
+            <input type="checkbox" id="f-manual" role="switch" /><span class="switch-track" aria-hidden="true"></span><span>Określ czas trwania</span>
+          </label>
+          <button type="button" class="btn small" id="f-clear" title="Anuluje wpisywanie: czyści pola, User Story, zakres godzin i przełączniki" hidden>Anuluj</button>
+          </div>
+        </div>
+        <form id="task-form" class="task-form" autocomplete="off">
+          <label>
+            <span>Task (Azure)</span>
+            <input type="text" id="f-wi" placeholder="np. 12345" autocomplete="off" spellcheck="false" />
+            <datalist id="wi-suggestions"></datalist>
+          </label>
+          <label class="grow">
+            <span>Tytuł zadania</span>
+            <input type="text" id="f-title" placeholder="Opis zadania" autocomplete="off" />
+          </label>
+          <button type="submit" class="btn primary" title="Dodaje zadanie i od razu startuje licznik">▶ Rozpocznij</button>
+          <label id="f-type-wrap">
+            <span>Typ</span>
+            <select id="f-type"></select>
+          </label>
+          <label>
+            <span>Estymata (czas)</span>
+            <span class="field-btn">
+              <input type="text" id="f-est" placeholder="np. 8:30" inputmode="decimal" />
+              <button type="button" class="btn icon-btn field-pick" data-est="f-est" title="Wylicz estymatę z godzin od – do" aria-label="Wylicz estymatę z godzin od – do"></button>
+            </span>
+          </label>
+          <div class="story-row" id="f-story-row" hidden>
+            <label><span>User Story (nr)</span><input type="text" id="f-story-id" inputmode="numeric" placeholder="np. 400" autocomplete="off" spellcheck="false" /></label>
+            <label class="grow"><span>User Story (tytuł)</span><input type="text" id="f-story" placeholder="wpisz fragment tytułu albo numer i wybierz z listy" autocomplete="off" spellcheck="false" /></label>
+          </div>
+          <div class="range-row" id="f-range-row" hidden>
+            <div class="range-fields" id="f-range" hidden>
+              <label class="range-field"><span>Dzień</span><input type="date" id="f-date" title="Dzień wpisu – domyślnie dziś; wcześniejszy dzień wymaga godziny zakończenia" /></label>
+              <label class="range-field"><span>Od</span><span class="field-btn time-field"><input type="text" id="f-from" inputmode="numeric" placeholder="gg:mm" maxlength="5" autocomplete="off" spellcheck="false" /><button type="button" class="btn icon-btn field-pick" data-clock="f-from" title="Wybierz godzinę i minuty" aria-label="Wybierz godzinę rozpoczęcia"></button></span></label>
+              <label class="range-field"><span>Do <span class="muted">(puste = trwa)</span></span><span class="field-btn time-field"><input type="text" id="f-to" inputmode="numeric" placeholder="gg:mm" maxlength="5" autocomplete="off" spellcheck="false" /><button type="button" class="btn icon-btn field-pick" data-clock="f-to" title="Wybierz godzinę i minuty" aria-label="Wybierz godzinę zakończenia"></button></span></label>
+            </div>
+          </div>
+        </form>
+      </section>
+
+      <!-- Oś czasu -->
+      <section class="panel">
+        <div class="list-head">
+          <h2><span id="list-label">Dzisiaj</span> <span class="muted" id="list-date"></span></h2>
+          <div class="day-nav list-nav" aria-label="Dzień listy">
+            <button type="button" class="btn" id="list-prev" title="Poprzedni dzień">◀</button>
+            <span class="cal-wrap">
+              <button type="button" class="btn icon-btn" id="list-cal" title="Wskaż dzień z kalendarza" aria-label="Wskaż dzień z kalendarza">
+                <svg viewBox="0 0 20 20" width="18" height="18" fill="currentColor" aria-hidden="true"><path d="M6 1.75a.75.75 0 0 1 .75.75V3h6.5v-.5a.75.75 0 0 1 1.5 0V3h1.25A2 2 0 0 1 18 5v11a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h1.25v-.5A.75.75 0 0 1 6 1.75zM3.5 8v8a.5.5 0 0 0 .5.5h12a.5.5 0 0 0 .5-.5V8h-13zm0-1.5h13V5a.5.5 0 0 0-.5-.5H4a.5.5 0 0 0-.5.5v1.5zM5.5 10h2v2h-2v-2zm3.5 0h2v2H9v-2zm3.5 0h2v2h-2v-2zM5.5 13.5h2v2h-2v-2zm3.5 0h2v2H9v-2z"/></svg>
+              </button>
+              <input type="date" id="list-date-input" class="cal-hidden" tabindex="-1" aria-hidden="true" />
+            </span>
+            <button type="button" class="btn" id="list-next" title="Następny dzień">▶</button>
+            <button type="button" class="btn" id="list-today" title="Wróć do dzisiaj">Dziś</button>
+          </div>
+        </div>
+        <div class="overlap-warn" id="overlap-warn" hidden>
+          <span id="overlap-text"></span>
+          <button type="button" class="btn small" id="overlap-fix">Napraw</button>
+        </div>
+        <div class="filter-bar">
+          <svg class="filter-icon" viewBox="0 0 20 20" width="16" height="16" fill="currentColor" aria-hidden="true"><path d="M8.5 3a5.5 5.5 0 0 1 4.38 8.82l4.15 4.15a.75.75 0 0 1-1.06 1.06l-4.15-4.15A5.5 5.5 0 1 1 8.5 3zm0 1.5a4 4 0 1 0 0 8 4 4 0 0 0 0-8z"/></svg>
+          <input type="search" id="task-search" placeholder="Filtruj po ID Azure lub tytule zadania" autocomplete="off" spellcheck="false" />
+          <span id="search-info" class="filter-info" hidden></span>
+          <button type="button" class="filter-clear" id="task-search-clear" title="Wyczyść filtr (Esc)" aria-label="Wyczyść filtr" hidden>
+            <svg viewBox="0 0 20 20" width="14" height="14" fill="currentColor" aria-hidden="true"><path d="M4.47 4.47a.75.75 0 0 1 1.06 0L10 8.94l4.47-4.47a.75.75 0 1 1 1.06 1.06L11.06 10l4.47 4.47a.75.75 0 1 1-1.06 1.06L10 11.06l-4.47 4.47a.75.75 0 0 1-1.06-1.06L8.94 10 4.47 5.53a.75.75 0 0 1 0-1.06z"/></svg>
+          </button>
+        </div>
+        <ul id="timeline" class="timeline"></ul>
+        <p id="empty-info" class="muted">Brak wpisów. Kliknij „Rozpocznij pracę” lub dodaj zadanie.</p>
+        <!-- zakładka UserStory: kafel historyjki ze sprintu (numer, tytuł, stan, Story Points, czas) i jej taski z czasem z wybranego dnia -->
+        <ul id="story-timeline" class="story-list" hidden></ul>
+        <p id="story-empty" class="muted" hidden></p>
+      </section>
+    </div>
+
+    <!-- PRAWA KOLUMNA: dzień pracy + podsumowanie -->
+    <div class="col side">
+      <!-- Dzień pracy -->
+      <section class="panel workday">
+        <div class="workday-head">
+          <div>
+            <h2>Dzień pracy</h2>
+            <div class="workday-status" id="wd-status">Nie rozpoczęto</div>
+          </div>
+          <div class="workday-timer-box">
+            <span class="workday-total" id="wd-total"></span>
+            <div class="workday-timer" id="wd-timer">00:00:00</div>
+          </div>
+          <div class="workday-buttons">
+            <button type="button" class="btn primary big" id="wd-start">▶ Rozpocznij pracę</button>
+            <button type="button" class="btn success big" id="wd-resume" hidden>▶ Wznów pracę</button>
+            <button type="button" class="btn danger big" id="wd-stop" hidden>■ Zakończ pracę</button>
+            <button type="button" class="btn big" id="wd-off" title="Oznacza dzisiejszy dzień jako wolny (urlop, święto, L4). Inne dni oznaczysz na liście w „Podsumowaniu miesiąca”.">Dzień wolny</button>
+          </div>
+        </div>
+
+        <div class="stats">
+          <div class="stat">
+            <span class="stat-label">Zadania (praca)</span>
+            <b id="st-work">0:00</b>
+            <span class="stat-sub">obligo <span id="st-work-limit">6:00</span></span>
+            <div class="progress"><div id="st-work-bar"></div></div>
+          </div>
+          <div class="stat">
+            <span class="stat-label">Inne + scrum</span>
+            <b id="st-break">0:00</b>
+            <span class="stat-sub">limit <span id="st-break-limit">2:00</span></span>
+            <div class="progress"><div id="st-break-bar"></div></div>
+          </div>
+          <div class="stat overtime">
+            <span class="stat-label">Nadgodziny</span>
+            <b id="st-overtime">0:00</b>
+            <span class="stat-sub" id="st-overtime-sub">brak</span>
+          </div>
+          <div class="stat owed">
+            <span class="stat-label">Czas do odpracowania</span>
+            <b id="st-owed">0:00</b>
+            <span class="stat-sub" id="st-owed-sub">brak</span>
+          </div>
+        </div>
+
+
+        <!-- jeden przycisk naraz: w trakcie zadania „Przerwa”, w trakcie przerwy „Wznów ostatnie zadanie” -->
+        <div class="task-controls" id="task-controls" hidden>
+          <button type="button" class="btn pause big" id="task-pause" title="Zatrzymuje bieżące zadanie – czas leci dalej jako przerwa">⏸ Przerwa</button>
+          <button type="button" class="btn success big" id="task-resume" hidden>▶ Wznów ostatnie zadanie</button>
+        </div>
+      </section>
+
+      <!-- Aktywność – cała doba -->
+      <section class="panel activity">
+        <div class="activity-head">
+          <h2>Aktywność <span class="muted" id="act-date"></span></h2>
+          <button type="button" class="btn small" id="day-chart-open" title="Szczegółowy wykres dnia: co działo się w każdej minucie, z przerwaniami i zdarzeniami">Wykres</button>
+        </div>
+        <p class="muted small act-sub">minuty w godzinie · cała doba</p>
+        <ul class="chart-legend" aria-hidden="true">
+          <li><span class="chart-key work"></span>praca</li>
+          <li><span class="chart-key org"></span>scrum</li>
+          <li><span class="chart-key oth"></span>inne</li>
+          <li><span class="chart-key brk"></span>przerwa</li>
+        </ul>
+        <div class="chart-wrap" id="act-chart"></div>
+        <p class="muted small" id="act-note" hidden></p>
+        <details class="summary-raw">
+          <summary>Tabela</summary>
+          <table class="act-table" id="act-table"></table>
+        </details>
+      </section>
+
+      <!-- Podsumowanie -->
+      <aside class="panel">
+      <div class="activity-head">
+        <h2>Podsumowanie dnia</h2>
+        <button type="button" class="btn small" id="export-open" title="Pobierz dane jako arkusz CSV albo kopię JSON">Eksport</button>
+      </div>
+
+      <div class="day-nav">
+        <button type="button" class="btn" id="day-prev" title="Poprzedni dzień">◀</button>
+        <input type="date" id="summary-date" />
+        <button type="button" class="btn" id="day-next" title="Następny dzień">▶</button>
+        <button type="button" class="btn" id="day-today">Dziś</button>
+        <button type="button" class="btn icon-btn" id="summary-options-toggle" title="Opcje podsumowania" aria-label="Opcje podsumowania" aria-expanded="false">
+          <svg viewBox="0 0 20 20" width="18" height="18" fill="currentColor"><path d="M8.6 1.5a1 1 0 0 0-1 .85l-.25 1.7a6.6 6.6 0 0 0-1.6.93l-1.6-.64a1 1 0 0 0-1.23.43l-1.4 2.43a1 1 0 0 0 .23 1.28l1.36 1.06a6.7 6.7 0 0 0 0 1.85l-1.36 1.06a1 1 0 0 0-.23 1.28l1.4 2.43a1 1 0 0 0 1.23.43l1.6-.64c.49.38 1.03.7 1.6.93l.25 1.7a1 1 0 0 0 1 .85h2.8a1 1 0 0 0 1-.85l.25-1.7c.57-.23 1.11-.55 1.6-.93l1.6.64a1 1 0 0 0 1.23-.43l1.4-2.43a1 1 0 0 0-.23-1.28l-1.36-1.06a6.7 6.7 0 0 0 0-1.85l1.36-1.06a1 1 0 0 0 .23-1.28l-1.4-2.43a1 1 0 0 0-1.23-.43l-1.6.64a6.6 6.6 0 0 0-1.6-.93l-.25-1.7a1 1 0 0 0-1-.85H8.6zM10 7a3 3 0 1 1 0 6 3 3 0 0 1 0-6z"/></svg>
+        </button>
+        <button type="button" class="btn icon-btn" id="refresh-summary" title="Odśwież podsumowanie" aria-label="Odśwież podsumowanie">
+          <svg viewBox="0 0 20 20" width="18" height="18" fill="currentColor"><path d="M15.5 4.5A7.5 7.5 0 0 0 2.6 8.3a.75.75 0 1 0 1.46.34A6 6 0 0 1 14.4 5.6l-1.9 0a.75.75 0 0 0 0 1.5h3.75a.75.75 0 0 0 .75-.75V2.6a.75.75 0 0 0-1.5 0v1.9zM4.5 15.5a7.5 7.5 0 0 0 12.9-3.8.75.75 0 1 0-1.46-.34A6 6 0 0 1 5.6 14.4h1.9a.75.75 0 0 0 0-1.5H3.75a.75.75 0 0 0-.75.75v3.75a.75.75 0 0 0 1.5 0v-1.9z"/></svg>
+        </button>
+      </div>
+
+      <div class="summary-options" id="summary-options" hidden>
+        <label>
+          <span>Czas w nawiasie</span>
+          <select id="summary-mode">
+            <option value="day">czas z dnia / estymata</option>
+            <option value="total">czas łączny / estymata</option>
+            <option value="both">dzień (łącznie) / estymata</option>
+          </select>
+        </label>
+        <label><input type="checkbox" id="summary-show-id" checked /> ID zadania / „Brak ID”</label>
+        <label><input type="checkbox" id="summary-show-ranges" /> godziny wpisów</label>
+      </div>
+
+      <div id="summary-view" class="summary-view"></div>
+
+      <details class="summary-raw">
+        <summary>Wersja tekstowa</summary>
+        <pre id="summary-text" class="summary"></pre>
+      </details>
+
+      </aside>
+
+      <!-- Podsumowanie miesiąca -->
+      <aside class="panel">
+        <h2>Podsumowanie miesiąca</h2>
+        <div class="day-nav">
+          <button type="button" class="btn" id="month-prev" title="Poprzedni miesiąc">◀</button>
+          <span class="month-label" id="month-label"></span>
+          <button type="button" class="btn" id="month-next" title="Następny miesiąc">▶</button>
+          <button type="button" class="btn" id="month-current">Bieżący</button>
+        </div>
+        <div id="month-view"></div>
+      </aside>
+
+      <!-- Bilans godzin: czy nie brakuje godzin pracy w dniu / tygodniu / miesiącu / kwartale -->
+      <aside class="panel">
+        <div class="activity-head">
+          <h2>Bilans godzin</h2>
+          <div class="seg" id="bal-period" role="tablist">
+            <button type="button" class="btn small" data-p="day">Dzień</button>
+            <button type="button" class="btn small on" data-p="week">Tydzień</button>
+            <button type="button" class="btn small" data-p="month">Miesiąc</button>
+            <button type="button" class="btn small" data-p="quarter">Kwartał</button>
+          </div>
+        </div>
+        <div class="day-nav">
+          <button type="button" class="btn" id="bal-prev" title="Poprzedni okres">◀</button>
+          <span class="month-label" id="bal-label"></span>
+          <button type="button" class="btn" id="bal-next" title="Następny okres">▶</button>
+          <button type="button" class="btn" id="bal-current">Bieżący</button>
+        </div>
+        <div id="bal-view"></div>
+      </aside>
+    </div>
+  </main>
+
+  <!-- Dialog ustawień -->
+  <dialog id="settings-dialog">
+    <div class="edit-form settings-form">
+      <h3>Ustawienia</h3>
+
+      <section class="settings-section">
+        <h4>Limity dnia</h4>
+        <div class="settings-grid">
+          <label>
+            <span>Dzień pracy (czas)</span>
+            <input type="text" id="s-work" placeholder="np. 8:00" inputmode="decimal" />
+          </label>
+          <label>
+            <span>Maks. przerwa (czas)</span>
+            <input type="text" id="s-break" placeholder="np. 2:00" inputmode="decimal" />
+          </label>
+          <label>
+            <span>Zwykle pracuję od</span>
+            <input type="text" id="s-day-start" placeholder="np. 8:00" inputmode="numeric" maxlength="5" autocomplete="off" spellcheck="false" title="Zwykła godzina rozpoczęcia – podpowiedź „Od” przy dopisywaniu wpisów wstecz" />
+          </label>
+          <label>
+            <span>Zwykle do</span>
+            <input type="text" id="s-day-end" placeholder="np. 16:00" inputmode="numeric" maxlength="5" autocomplete="off" spellcheck="false" title="Zwykła godzina zakończenia – dzień zostawiony bez „Zakończ pracę” jest zamykany o tej godzinie" />
+          </label>
+        </div>
+        <p class="muted small">Obligo pracy = dzień pracy − przerwa.</p>
+      </section>
+
+      <section class="settings-section">
+        <h4>Typy zadań</h4>
+        <ul class="types-list" id="types-list"></ul>
+        <div class="types-form">
+          <input type="text" id="type-name" placeholder="np. wsparcie produkcji" maxlength="40" aria-label="Nazwa typu" />
+          <select id="type-base" aria-label="Kategoria bazowa">
+            <option value="praca">praca</option>
+            <option value="org">scrum</option>
+            <option value="other">inne</option>
+            <option value="break">przerwa</option>
+          </select>
+          <button type="button" class="btn primary" id="type-save">Dodaj</button>
+          <button type="button" class="btn" id="type-cancel" hidden>Anuluj</button>
+        </div>
+        <p class="muted small">Każdy typ liczy się jak jedna z czterech grup czasu: <b>praca</b> (schodzi z obliga) albo <b>scrum</b>, <b>inne</b>, <b>przerwa</b> (wszystkie trzy schodzą ze wspólnej puli z limitem). Zmiana kategorii typu dotyczy wszystkich jego zadań, także z poprzednich dni.</p>
+      </section>
+
+      <section class="settings-section">
+        <h4>Azure DevOps (logowanie SSO)</h4>
+        <div class="settings-grid">
+          <label class="grow">
+            <span>Adres organizacji albo projektu</span>
+            <input type="url" id="s-org" placeholder="https://dev.azure.com/organizacja/projekt" />
+          </label>
+          <label>
+            <span>Projekt <span class="muted">(puste = wszystkie)</span></span>
+            <input type="text" id="s-project" placeholder="z adresu" autocomplete="off" spellcheck="false" />
+          </label>
+          <label>
+            <span>Zespół <span class="muted">(puste = domyślny zespół projektu)</span></span>
+            <input type="text" id="s-team" placeholder="np. Zespół A" autocomplete="off" spellcheck="false" />
+          </label>
+          <label>
+            <span>1 Story Point = (czas) <span class="muted">– estymata User Story</span></span>
+            <input type="text" id="s-sp" placeholder="np. 6:00" inputmode="decimal" />
+          </label>
+        </div>
+        <div class="actions"><button type="button" class="btn" id="s-azure-check">Sprawdź połączenie</button><span class="muted small" id="s-azure-status"></span></div>
+        <p class="muted small">Wtyczka korzysta z Twojego zalogowania w przeglądarce (SSO / Microsoft Entra ID) – wystarczy być zalogowanym do Azure DevOps
+          w tym Chrome; bez hasła i bez tokenu. Adres służy też do linków „#ID” na kartach. Sprint wybierasz w górnej belce – jego User Story
+          i Twoje taski trafiają na listę zadań (sprinty należą do zespołu w projekcie); „Wyślij do Azure” (okno „Eksport”) zapisuje czas
+          i tworzy nowe taski. Dane idą wyłącznie do tej organizacji.</p>
+      </section>
+
+      <section class="settings-section">
+        <h4>Eksport i import</h4>
+        <div class="settings-row">
+          <div class="settings-row-text">
+            <b>Kopia zapasowa (JSON)</b>
+            <span class="muted small">Wszystkie dni i ustawienia. Import zastępuje bieżące dane.</span>
+          </div>
+          <div class="actions">
+            <button type="button" class="btn" id="export-json">Eksport</button>
+            <label class="btn file-btn">Import<input type="file" id="import-json" accept="application/json" hidden /></label>
+          </div>
+        </div>
+        <p class="muted small">Arkusze CSV: przycisk „Eksport” w panelu „Podsumowanie dnia”.</p>
+      </section>
+
+      <section class="settings-section danger-zone">
+        <h4>Czyszczenie</h4>
+        <div class="settings-row">
+          <div class="settings-row-text">
+            <b>Dzisiejszy dzień</b>
+            <span class="muted small">Usuwa wszystkie wpisy i zdarzenia z dzisiaj. Nie da się cofnąć.</span>
+          </div>
+          <div class="actions">
+            <button type="button" class="btn danger" id="clear-day">Wyczyść</button>
+          </div>
+        </div>
+      </section>
+
+      <p class="muted small">Dane są zapisywane lokalnie w przeglądarce (localStorage). Skrót Ctrl+Shift+S zatrzymuje bieżące zadanie.</p>
+
+      <div class="actions">
+        <button type="button" class="btn primary" id="settings-close">Zamknij</button>
+      </div>
+    </div>
+  </dialog>
+
+  <!-- Okno eksportu: tylko ustawienia eksportu i przyciski „Pobierz” -->
+  <dialog id="export-dialog">
+    <div class="edit-form settings-form">
+      <h3>Eksport</h3>
+      <label>
+        <span>Zakres arkuszy CSV</span>
+        <select id="csv-range">
+          <option value="all">wszystkie dni</option>
+          <option value="month">miesiąc</option>
+          <option value="day">konkretny dzień</option>
+        </select>
+      </label>
+      <label id="csv-day-row" hidden>
+        <span>Dzień</span>
+        <input type="date" id="csv-day" />
+      </label>
+      <p class="muted small">Miesiąc to miesiąc dnia wybranego w „Podsumowaniu dnia”; konkretny dzień wskazujesz sam (domyślnie ten z podsumowania). CSV: średnik, UTF-8 – otwiera się w Excelu; czasy co do sekundy (h:mm:ss), więc sumują się bez rozjazdów.</p>
+
+      <section class="settings-section">
+        <div class="settings-row featured azure-block">
+          <div class="settings-row-text">
+            <b>Azure Boards (CSV) – do <i>Boards → Queries → Import work items</i></b>
+            <span class="muted small"><b>Aktualizacja czasu:</b> zadania z numerem Task (Azure), jako Task – kolumny ID, Work Item Type, Title, Completed Work (godziny dziesiętnie), a przy estymacie także Original Estimate i Remaining Work. Zakres decyduje, które zadania trafią do pliku.</span>
+            <label class="azure-opt"><input type="checkbox" id="azure-total" checked /> Completed Work = czas ze wszystkich dni (Azure trzyma sumę, nie przyrost); odznacz, aby wpisać tylko czas z zakresu</label>
+            <label class="azure-opt"><input type="checkbox" id="azure-title" checked /> dołącz kolumnę Title (Azure nadpisze nią tytuł zadania – odznacz, jeśli tytuły w aplikacji są skrócone)</label>
+            <span class="muted small azure-new" id="export-newtasks-info" hidden><b>W tym samym pliku:</b> <span id="export-newtasks-count"></span> pod User Story bez numeru – wiersze z pustym ID (Azure je utworzy), z kolumnami Parent (numer historyjki) oraz Area / Iteration Path z historyjki; kolumna Title jest wtedy zawsze w pliku. Po imporcie wyeksportuj taski z Azure i wczytaj tutaj, żeby dostały numery.</span>
+          </div>
+          <div class="actions azure-actions">
+            <button type="button" class="btn primary" id="export-azure-push" title="Zapisuje w Azure DevOps (SSO) Completed Work zadań z numerem i tworzy nowe taski pod User Story – to samo, co zrobiłby import tego pliku CSV">Wyślij do Azure</button>
+            <button type="button" class="btn" id="export-azure" title="Pobierz plik CSV do ręcznego importu (Boards → Queries → Import work items)">Pobierz CSV</button>
+          </div>
+          <p class="muted small azure-status" id="export-azure-status" hidden></p>
+        </div>
+        <div class="settings-row">
+          <div class="settings-row-text">
+            <b>Wpisy (CSV)</b>
+            <span class="muted small">Każdy wpis – zadanie lub przerwa – jako osobny wiersz, z godzinami co do sekundy.</span>
+          </div>
+          <div class="actions"><button type="button" class="btn primary" id="export-csv-entries">Pobierz</button></div>
+        </div>
+        <div class="settings-row">
+          <div class="settings-row-text">
+            <b>Zadania (CSV)</b>
+            <span class="muted small">Zadania zsumowane za wybrany zakres (dzień / miesiąc / wszystko), jeden wiersz na zadanie: typ, grupa czasu, ID, tytuł, czas w zakresie (h:mm:ss i dziesiętnie do Azure), czas łączny, estymata, liczba dni i wpisów, komentarze.</span>
+          </div>
+          <div class="actions"><button type="button" class="btn primary" id="export-csv-tasks-range">Pobierz</button></div>
+        </div>
+        <div class="settings-row" hidden>
+          <div class="settings-row-text">
+            <b>Zadania per dzień (CSV)</b>
+            <span class="muted small">Zadania zsumowane w dniu, z typem i grupą czasu (praca / scrum / inne / przerwa): czas dnia, czas łączny, estymata, liczba wpisów.</span>
+          </div>
+          <div class="actions"><button type="button" class="btn primary" id="export-csv-tasks">Pobierz</button></div>
+        </div>
+        <div class="settings-row" hidden>
+          <div class="settings-row-text">
+            <b>Dni (CSV)</b>
+            <span class="muted small">Jeden wiersz na dzień: rodzaj dnia, godziny pracy, praca / scrum / inne / przerwa, pula „inne + scrum” z limitem, nadgodziny, do odpracowania.</span>
+          </div>
+          <div class="actions"><button type="button" class="btn primary" id="export-csv-days">Pobierz</button></div>
+        </div>
+        <div class="settings-row" hidden>
+          <div class="settings-row-text">
+            <b>Miesiące (CSV)</b>
+            <span class="muted small">Jeden wiersz na miesiąc – te same liczby co w „Podsumowaniu miesiąca” (dla miesięcy objętych zakresem).</span>
+          </div>
+          <div class="actions"><button type="button" class="btn primary" id="export-csv-months">Pobierz</button></div>
+        </div>
+        <div class="settings-row">
+          <div class="settings-row-text">
+            <b>Kopia zapasowa (JSON)</b>
+            <span class="muted small">Zawsze wszystkie dni i ustawienia – do wczytania przez „Import” w ustawieniach.</span>
+          </div>
+          <div class="actions"><button type="button" class="btn primary" id="export-json-all">Pobierz</button></div>
+        </div>
+      </section>
+
+      <div class="actions">
+        <button type="button" class="btn" id="export-close">Zamknij</button>
+      </div>
+    </div>
+  </dialog>
+
+  <!-- Okno: szczegółowy wykres dnia -->
+  <dialog id="day-chart-dialog" class="wide">
+    <div class="edit-form">
+      <div class="activity-head">
+        <h3>Wykres dnia <span class="muted" id="day-chart-date"></span></h3>
+        <span class="muted small" id="day-chart-stats"></span>
+      </div>
+      <ul class="chart-legend" aria-hidden="true">
+        <li><span class="chart-key work"></span>praca</li>
+        <li><span class="chart-key org"></span>scrum</li>
+          <li><span class="chart-key oth"></span>inne</li>
+        <li><span class="chart-key brk"></span>przerwa</li>
+        <li><span class="chart-key dot ev-start"></span>rozpoczęcie pracy</li>
+        <li><span class="chart-key dot ev-stop"></span>zatrzymanie</li>
+        <li><span class="chart-key dot ev-resume"></span>wznowienie</li>
+      </ul>
+      <div class="chart-wrap" id="day-chart"></div>
+      <p class="muted small">Każda kolumna to jedna godzina doby, a wysokość w kolumnie to minuta tej godziny (0:00 na dole, 60:00 u góry). Każdy fragment to osobny wpis – najedź, żeby zobaczyć, co to było.</p>
+      <div class="actions">
+        <button type="button" class="btn primary" id="day-chart-close">Zamknij</button>
+      </div>
+    </div>
+  </dialog>
+
+  <!-- Dialog: godzina zdarzenia dnia (rozpoczęcie / zatrzymanie / wznowienie pracy) -->
+
+  <!-- Przegląd przed wysyłką do Azure: tytuł i czas (Completed Work) każdego taska do poprawy; dopiero „Wyślij” wysyła -->
+  <dialog id="push-dialog" class="wide">
+    <form method="dialog" class="edit-form" id="push-form">
+      <div class="activity-head">
+        <h3>Wyślij do Azure</h3>
+        <span class="muted small" id="push-info"></span>
+      </div>
+      <p class="muted small">Sprawdź, co trafi do Azure. Tytuł i czas (Completed Work) możesz poprawić – zmiana dotyczy tylko tej wysyłki, wpisy w aplikacji zostają bez zmian.</p>
+      <div class="push-table" id="push-table"></div>
+      <div class="actions">
+        <button type="button" class="btn" id="push-cancel">Anuluj</button>
+        <button type="submit" class="btn primary" id="push-submit">Wyślij</button>
+      </div>
+    </form>
+  </dialog>
+
+  <dialog id="event-dialog">
+    <form method="dialog" class="edit-form" id="event-form">
+      <h3 id="ev-heading">Zmień godzinę</h3>
+      <div class="time-box">
+        <label for="ev-time">Godzina</label>
+        <div class="field-btn time-field" data-for="ev-time">
+          <input type="text" id="ev-time" inputmode="numeric" placeholder="gg:mm" maxlength="5" autocomplete="off" spellcheck="false" required />
+          <button type="button" class="btn icon-btn field-pick" data-clock="ev-time" title="Wybierz godzinę i minuty" aria-label="Wybierz godzinę"></button>
+        </div>
+      </div>
+      <p class="muted small" id="ev-hint"></p>
+      <div class="actions">
+        <button type="button" class="btn danger ev-delete" id="ev-delete" title="Usuwa to zdarzenie z osi czasu (np. przypadkowe „Zakończono pracę” / „Wznowiono pracę”); wpisy zadań i przerw zostają bez zmian">Usuń</button>
+        <button type="button" class="btn" id="ev-cancel">Anuluj</button>
+        <button type="submit" class="btn primary">Zapisz</button>
+      </div>
+    </form>
+  </dialog>
+
+  <!-- Dialog: zamiana przerwy na zadanie -->
+  <dialog id="convert-dialog">
+    <form method="dialog" class="edit-form" id="convert-form">
+      <h3>Przypisz zadanie do przerwy</h3>
+      <p class="muted small" id="c-info"></p>
+      <label><span>Task (Azure)</span><span class="field-btn"><input type="text" id="c-wi" placeholder="np. 12345" list="wi-suggestions" autocomplete="off" /><button type="button" class="btn icon-btn field-pick" data-pick="convert" title="Wyszukaj zadanie z listy zadań" aria-label="Wyszukaj zadanie z listy zadań"></button></span></label>
+      <label><span>Tytuł</span><input type="text" id="c-title" placeholder="Opis zadania" autocomplete="off" /></label>
+      <div class="settings-grid">
+        <label><span>Typ</span><select id="c-type"></select></label>
+        <label><span>Estymata (czas)</span><span class="field-btn"><input type="text" id="c-est" placeholder="np. 8:30" inputmode="decimal" /><button type="button" class="btn icon-btn field-pick" data-est="c-est" title="Wylicz estymatę z godzin od – do" aria-label="Wylicz estymatę z godzin od – do"></button></span></label>
+      </div>
+      <div class="time-box">
+        <label for="c-start">Zadanie trwa od</label>
+        <div class="field-btn time-field" data-for="c-start">
+          <input type="text" id="c-start" inputmode="numeric" placeholder="gg:mm" maxlength="5" autocomplete="off" spellcheck="false" required />
+          <button type="button" class="btn icon-btn field-pick" data-clock="c-start" title="Wybierz godzinę i minuty" aria-label="Wybierz godzinę startu zadania"></button>
+        </div>
+      </div>
+      <p class="muted small" id="c-hint"></p>
+      <div class="actions">
+        <button type="button" class="btn" id="c-cancel">Anuluj</button>
+        <button type="submit" class="btn primary">Przypisz zadanie</button>
+      </div>
+    </form>
+  </dialog>
+
+  <!-- Dialog: edycja zadania z listy zadań -->
+  <dialog id="backlog-dialog">
+    <form method="dialog" class="edit-form" id="backlog-edit-form">
+      <h3>Edytuj zadanie</h3>
+      <label><span>Task (Azure)</span><input type="text" id="b-wi" placeholder="np. 12345" autocomplete="off" /></label>
+      <label><span>Tytuł</span><input type="text" id="b-title" placeholder="Opis zadania" autocomplete="off" /></label>
+      <div class="settings-grid">
+        <label><span>Typ</span><select id="b-type"></select></label>
+        <label><span>Estymata (czas)</span><span class="field-btn"><input type="text" id="b-est" placeholder="np. 8:30" inputmode="decimal" /><button type="button" class="btn icon-btn field-pick" data-est="b-est" title="Wylicz estymatę z godzin od – do" aria-label="Wylicz estymatę z godzin od – do"></button></span></label>
+      </div>
+      <label><span>User Story (rodzic w Azure)</span><select id="b-parent"></select></label>
+      <label hidden><span>Stan</span>
+        <select id="b-status">
+          <option value="new">New</option>
+          <option value="active">Active</option>
+          <option value="closed">Closed</option>
+        </select>
+      </label>
+      <p class="muted small" id="b-hint"></p>
+      <div class="actions">
+        <button type="button" class="btn" id="b-cancel">Anuluj</button>
+        <button type="submit" class="btn primary">Zapisz</button>
+      </div>
+    </form>
+  </dialog>
+
+  <!-- Dialog edycji wpisu -->
+  <dialog id="edit-dialog">
+    <form method="dialog" class="edit-form" id="edit-form">
+      <h3 id="e-heading">Edytuj wpis</h3>
+      <div id="e-task-fields">
+        <label><span>Task (Azure)</span><input type="text" id="e-wi" /></label>
+        <label><span>Tytuł</span><input type="text" id="e-title" /></label>
+        <div class="settings-grid">
+          <label id="e-type-wrap">
+            <span>Typ</span>
+            <select id="e-type"></select>
+          </label>
+        </div>
+        <label id="e-parent-wrap"><span>User Story (rodzic w Azure)</span><select id="e-parent"></select></label>
+        <p class="muted small">Zmiana ID, tytułu, typu, estymaty i User Story dotyczy wszystkich wpisów tego zadania.</p>
+      </div>
+      <div class="settings-grid three">
+        <div class="time-box">
+          <label for="e-start">Początek</label>
+          <div class="field-btn time-field" data-for="e-start">
+            <input type="text" id="e-start" inputmode="numeric" placeholder="gg:mm" maxlength="5" autocomplete="off" spellcheck="false" required />
+            <button type="button" class="btn icon-btn field-pick" data-clock="e-start" title="Wybierz godzinę i minuty" aria-label="Wybierz godzinę: Początek"></button>
+          </div>
+        </div>
+        <div class="time-box">
+          <label for="e-end">Koniec</label>
+          <div class="field-btn time-field" data-for="e-end">
+            <input type="text" id="e-end" inputmode="numeric" placeholder="gg:mm" maxlength="5" autocomplete="off" spellcheck="false" />
+            <button type="button" class="btn icon-btn field-pick" data-clock="e-end" title="Wybierz godzinę i minuty" aria-label="Wybierz godzinę: Koniec"></button>
+          </div>
+        </div>
+        <div class="time-box">
+          <label for="e-est">Estymata (czas)</label>
+          <div class="field-btn">
+            <input type="text" id="e-est" placeholder="np. 8:30" inputmode="decimal" />
+            <button type="button" class="btn icon-btn field-pick" data-est="e-est" title="Wylicz estymatę z godzin od – do" aria-label="Wylicz estymatę z godzin od – do"></button>
+          </div>
+        </div>
+      </div>
+      <p class="muted small">Wpisz godzinę z klawiatury – <b>930</b>, <b>9:30</b> lub <b>9.30</b> – albo kliknij zegar i wybierz godzinę i minutę z siatki (bez przewijania). Strzałki ↑ ↓ zmieniają o minutę, z Shift o 5.</p>
+      <p class="muted small" id="e-end-hint"></p>
+      <label><span>Komentarz</span><textarea id="e-comment" rows="2"></textarea></label>
+      <div class="actions">
+        <button type="button" class="btn" id="e-cancel">Anuluj</button>
+        <button type="submit" class="btn primary">Zapisz</button>
+      </div>
+    </form>
+  </dialog>
+
+  <script src="azure.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
