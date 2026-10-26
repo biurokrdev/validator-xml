@@ -4,7 +4,7 @@
 const Azure = (() => {
   // TRYB TESTOWY: true = żadnych zapytań do Azure, wtyczka dostaje przykładowe sprinty, User Story i taski (wysyłka tylko udaje).
   // Produkcja: ustaw false (albo usuń blok Mock na końcu pliku).
-  const MOCK = true;
+  const MOCK = false;
   const API = "api-version=7.1";
   const STORY_TYPES = ["User Story", "Product Backlog Item"];
   const CLOSED_STATES = ["Closed", "Done", "Removed"];

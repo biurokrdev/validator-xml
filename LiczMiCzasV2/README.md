@@ -61,9 +61,10 @@ zalogowanym do Azure DevOps w tym samym profilu Chrome; gdy sesja wygaśnie, poj
   Completed Work, link do rodzica; zamknięte w aplikacji dostają stan Closed / Done). Utworzony task od razu dostaje numer w aplikacji –
   jego wpisy i karteczka przechodzą na `#numer`. Wynik (albo błędy per task) jest pod przyciskiem. „Pobierz CSV” zostaje jako droga ręczna.
 - Ta ścieżka REST nie była jeszcze sprawdzona na prawdziwym Azure – pierwsze „Wyślij do Azure” zrób na jednym tasku.
-- **Tryb testowy (MOCK):** na początku `azure.js` jest `const MOCK = true;` – wtedy wtyczka nie wykonuje żadnych zapytań do Azure,
-  a zamiast nich dostaje przykładowe sprinty (21–24), User Story i taski; „Sprawdź połączenie” i wysyłki tylko udają (wynik w konsoli,
-  nowe taski dostają numery od 9001). Produkcja: zmień na `false` i odśwież wtyczkę w `chrome://extensions`.
+- **Tryb testowy (MOCK):** na początku `azure.js` jest `const MOCK = false;` – wtyczka działa produkcyjnie, zapytania idą do
+  prawdziwego Azure DevOps. Zmiana na `true` włącza tryb testowy: żadnych zapytań do Azure, zamiast nich przykładowe sprinty (21–24),
+  User Story i taski; „Sprawdź połączenie” i wysyłki tylko udają (wynik w konsoli, nowe taski dostają numery od 9001).
+  Po zmianie odśwież wtyczkę w `chrome://extensions`.
 
 ## Prywatność
 
@@ -220,7 +221,8 @@ tytułem), także te z dni sprzed wprowadzenia listy. Zadania łączą się po I
   (z tym samym typem i estymatą). Zadanie, które trwa, jest na górze listy i ma „trwa…” zamiast przycisku.
 - **Stan** każdej karteczki wynika z użycia i nie wybiera się go ręcznie: *New* – jeszcze bez wpisów, *Active* – ma wpisy
   (rozpoczęte), *Closed* – zamknięte. Na karteczce w panelu stan jest etykietą; zamknięte zadanie ma zamiast „Wznów” niebieski
-  przycisk **Wróć** (Active + od razu nowy wpis). Zamyka się ikoną **X** na karcie zadania na głównej liście dnia (tak jak „Wznów”, tylko na ostatnim (zamknij; tak jak „Wznów”, tylko na ostatnim
+  przycisk **Wróć** (Active + od razu nowy wpis). Zamyka się ikoną **X** na karteczce w panelu (obok ołówka i kosza;
+  trwające zadanie jest najpierw zatrzymywane) albo na karcie zadania na głównej liście dnia (tak jak „Wznów”, tylko na ostatnim (zamknij; tak jak „Wznów”, tylko na ostatnim
   wpisie danego zadania w dniu; zadanie dodane z formularza drugi raz tego samego dnia – ten sam numer albo tytuł – dostaje kolejny
   wpis, a nie osobną kopię; kopie z wcześniejszych danych są scalane automatycznie) – ustawia
   Closed, a jeśli zadanie właśnie trwa, zatrzymuje je i zaczyna przerwę (czas leci dalej, dopóki nie rozpoczniesz nowego zadania).

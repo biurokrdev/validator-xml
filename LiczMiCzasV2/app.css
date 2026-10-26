@@ -979,6 +979,7 @@ dialog.wide { width: min(1180px, 96vw); }
 
 /* ---------- LiczMiCzas v2 (wtyczka): Azure SSO ---------- */
 .settings-grid label.grow { grid-column: 1 / -1; }
+.settings-grid.stack { grid-template-columns: 1fr; gap: 10px; } /* ustawienia Azure: pola jedno pod drugim */
 .azure-actions { display: flex; flex-direction: column; gap: 6px; align-items: stretch; }
 .azure-status { grid-column: 1 / -1; margin: 6px 0 0; white-space: pre-line; }
 .azure-status.error { color: var(--danger); }

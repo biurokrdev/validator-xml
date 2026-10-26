@@ -382,21 +382,21 @@
 
       <section class="settings-section">
         <h4>Azure DevOps (logowanie SSO)</h4>
-        <div class="settings-grid">
+        <div class="settings-grid stack">
           <label class="grow">
             <span>Adres organizacji albo projektu</span>
             <input type="url" id="s-org" placeholder="https://dev.azure.com/organizacja/projekt" />
           </label>
-          <label>
-            <span>Projekt <span class="muted">(puste = wszystkie)</span></span>
-            <input type="text" id="s-project" placeholder="z adresu" autocomplete="off" spellcheck="false" />
+          <label title="Puste = projekt z adresu; bez projektu nie ma sprintów.">
+            <span>Projekt</span>
+            <input type="text" id="s-project" placeholder="puste = z adresu" autocomplete="off" spellcheck="false" />
           </label>
-          <label>
-            <span>Zespół <span class="muted">(puste = domyślny zespół projektu)</span></span>
-            <input type="text" id="s-team" placeholder="np. Zespół A" autocomplete="off" spellcheck="false" />
+          <label title="Sprinty należą do zespołu w projekcie. Puste = domyślny zespół projektu.">
+            <span>Zespół</span>
+            <input type="text" id="s-team" placeholder="puste = domyślny" autocomplete="off" spellcheck="false" />
           </label>
-          <label>
-            <span>1 Story Point = (czas) <span class="muted">– estymata User Story</span></span>
+          <label title="Estymata User Story = Story Points × ta wartość (gdy historyjka nie ma SP – suma estymat tasków).">
+            <span>1 Story Point = <span class="muted">(czas)</span></span>
             <input type="text" id="s-sp" placeholder="np. 6:00" inputmode="decimal" />
           </label>
         </div>

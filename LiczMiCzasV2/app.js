@@ -1491,12 +1491,13 @@
       return `
         <li class="backlog-item ${base} ${running ? "running" : ""} ${e.status}" data-key="${esc(key)}">
           <div class="backlog-title">${wiHtml}<span>${esc(taskTitle(e))}</span>${e.parentId ? `<small class="backlog-parent" title="User Story – rodzic w Azure">↳ ${esc(storyLabel(e.parentId))}</small>` : ""}</div>
-          <div class="backlog-meta"><span class="badge ${base}">${esc(type ? type.name : BASES[base])}</span><span class="state-label ${e.status}" title="Stan zadania: New – jeszcze bez wpisów, Active – w pracy, Closed – zamknięte (X na karcie dnia)">${TASK_STATES[e.status]}</span>
+          <div class="backlog-meta"><span class="badge ${base}">${esc(type ? type.name : BASES[base])}</span><span class="state-label ${e.status}" title="Stan zadania: New – jeszcze bez wpisów, Active – w pracy, Closed – zamknięte (ikona X tutaj albo na karcie dnia)">${TASK_STATES[e.status]}</span>
             <span>${sec > 0 ? `łącznie ${fmtHM(sec)}` : "jeszcze bez czasu"}${e.estimateH ? ` / ${fmtHM(e.estimateH * H)}` : ""}${last ? ` · ostatnio ${fmtDatePl(dateKey(new Date(last)))}` : ""}</span></div>
           <div class="backlog-actions">
             ${running ? `<button type="button" class="btn" disabled>trwa…</button>` : closedStoryOf(key) ? `<button type="button" class="btn" disabled title="User Story jest zamknięta – nie można wznowić zadania">Zamknięta US</button>` : e.status === "closed" ? `<button type="button" class="btn primary" data-act="resume" title="Przywraca zadanie (stan Active) i od razu je wznawia – nowa karta na dzisiejszej liście">${ICON.play}Wróć</button>` : `<button type="button" class="btn success" data-act="resume" title="Rozpoczyna liczenie czasu tego zadania (nowa karta na dzisiejszej liście)">${ICON.play}${sec > 0 ? "Wznów" : "Rozpocznij"}</button>`}
             <div class="backlog-icons">
               ${pending.has(key) ? `<button type="button" class="btn entry-btn sync" data-act="push" title="${esc(pendingTitle(pending.get(key)))}" aria-label="Wyślij ten task do Azure">${ICON.sync}</button>` : ""}
+              ${e.status === "closed" || closedStoryOf(key) ? "" : `<button type="button" class="btn entry-btn close" data-act="close" title="Zamknij zadanie (stan Closed – znika z listy, „pokaż też zamknięte” je przywraca)${running ? "; trwające jest najpierw zatrzymywane – zaczyna się przerwa" : ""}" aria-label="Zamknij zadanie">${ICON.close}</button>`}
               <button type="button" class="btn entry-btn edit" data-act="edit" title="Edytuj zadanie (Task, tytuł, typ, estymata)" aria-label="Edytuj zadanie">${ICON.edit}</button>
               <button type="button" class="btn entry-btn delete" data-act="remove" ${entries ? "disabled" : ""} title="${entries ? `Nie można usunąć – zadanie ma ${plural(entries, "powiązany wpis", "powiązane wpisy", "powiązanych wpisów")} na liście dnia` : "Usuń z listy zadań"}" aria-label="Usuń z listy">${ICON.trash}</button>
             </div>
@@ -1542,6 +1543,12 @@
     const btn = e.target.closest("button[data-act]"), key = btn?.closest("li[data-key]").dataset.key;
     if (!btn || !state.backlog[key]) return;
     if (btn.dataset.act === "resume") { const cs = closedStoryOf(key); if (cs) { toast(closedStoryMsg(cs), "error"); return; } startTask(todayTaskFor(key).id); }
+    else if (btn.dataset.act === "close") { // zamknięcie z panelu: stan Closed; trwające zadanie jest najpierw zatrzymywane (zaczyna się przerwa)
+      const day = todayDay(), open = day && openSegment(day);
+      const wasRunning = !!open && open.kind === "task" && taskKey(findTask(day, open.taskId) || {}) === key;
+      state.backlog[key].status = "closed";
+      if (wasRunning) stopTask(); else commit();
+    }
     else if (btn.dataset.act === "edit") openBacklogEdit(key);
     else if (btn.dataset.act === "push") pushNow((k) => k === key, `task „${taskTitle(state.backlog[key])}”`);
     else if (btn.dataset.act === "remove" && !keyUsage(key, Date.now()).entries && confirm(`Usunąć z listy zadanie „${taskTitle(state.backlog[key])}”?`)) { delete state.backlog[key]; commit(); }
