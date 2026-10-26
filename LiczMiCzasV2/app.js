@@ -284,7 +284,9 @@
   }
 
   // Dzień wolny: day.off = rodzaj ("urlop" | "swieto" | "szkolenie" | "l4"; starsze dane mają true = bez rodzaju)
+  // „szkolenie” nie jest już w menu (mylące), ale zostaje w słownikach – dni oznaczone wcześniej wyświetlają się bez zmian
   const OFF_KINDS = { urlop: "urlop", swieto: "święto", szkolenie: "szkolenie", l4: "L4" };
+  const OFF_MENU = ["urlop", "swieto", "l4"];
   const OFF_SHORT = { urlop: "U", swieto: "Ś", szkolenie: "Sz", l4: "L4" };
   const offLabel = (day) => (day?.off ? OFF_KINDS[day.off] ?? "wolne" : "");
   /** Ustawia rodzaj dnia wolnego (null = cofnięcie); dzień bez wpisów i bez oznaczenia jest usuwany, żeby nie zostawały puste obiekty. */
@@ -430,7 +432,8 @@
     $("wd-status").className = "workday-status " + (working ? "working" : started ? "paused" : off ? "off" : "");
     setText("wd-status", (working ? "W toku" : started ? "Zatrzymano" : off ? `Dzień wolny · ${offLabel(day)}` : "Nie rozpoczęto") + (off && started ? ` · dzień wolny (${offLabel(day)})` : ""));
     $("wd-off").hidden = started; // po rozpoczęciu pracy dzień wolny zmienia się już tylko na liście miesiąca
-    setText("wd-off", off ? `Wolne: ${offLabel(day)} ▾` : "Dzień wolny ▾");
+    // sama ikonka strzałki – opis w dymku (stan dnia wolnego widać też w wd-status)
+    $("wd-off").title = off ? `Dzień wolny: ${offLabel(day)} – kliknij, aby zmienić lub cofnąć` : "Oznacza dzisiejszy dzień jako wolny (urlop, święto, L4). Inne dni oznaczysz na liście w „Podsumowaniu miesiąca”.";
     $("wd-start").hidden = started;
     $("wd-resume").hidden = !started || working;
     $("wd-stop").hidden = !working;
@@ -712,7 +715,9 @@
   function renderStoryView() {
     const list = $("story-timeline"), empty = $("story-empty");
     list.hidden = mainTab !== "stories";
+    $("story-mine-wrap").hidden = mainTab !== "stories";
     if (mainTab !== "stories") { empty.hidden = true; return; }
+    const mineOnly = $("story-mine").checked;
     const day = todayDay(), now = Date.now(), q = normQuery(), pending = azurePending(now); // zawsze dzisiejszy dzień
     const open = day ? openSegment(day) : null, runningKey = open?.kind === "task" ? taskKey(findTask(day, open.taskId) || {}) : "";
     const f2 = fmtHM2;
@@ -733,8 +738,8 @@
       return `
           <li class="story-task ${base} ${running ? "running" : ""} ${e.status} ${e.estimateH && total > e.estimateH * H ? "over-est" : ""}" data-key="${esc(key)}"${e.estimateH && total > e.estimateH * H ? ' title="Przekroczona estymata"' : ""}>
             <div class="st-main">
-              <div class="st-title">${wiHtml}<span>${esc(taskTitle(e))}</span><span class="badge ${base}">${esc(type ? type.name : BASES[base])}</span><span class="state-label ${e.status}" title="Stan zadania">${TASK_STATES[e.status]}</span></div>
-              <div class="st-meta" ${storyDetails.has(key) ? "" : "hidden"}><span title="Estymata zadania (Original Estimate)">Estymata: <b>${e.estimateH ? f2(e.estimateH * H) : "—"}</b></span><span title="Czas dziś">Dziś: <b>${f2(dSec)}</b></span><span title="Czas łącznie ze wszystkich dni">Łącznie: <b>${f2(total)}</b></span><span title="Czas łączny w godzinach dziesiętnych – tak trafia do Azure (Completed Work, do 0,01 h)">Azure <b>${hoursOf(total).toFixed(2)}</b></span>${azureMismatch(e, total) ? `<span class="az-diff" title="Completed Work w Azure (z ostatniego odświeżenia sprintu) różni się od czasu w aplikacji – wyślij task, żeby nadpisać">w Azure: <b>${azureMismatch(e, total)}</b></span>` : ""}</div>
+              <div class="st-title">${wiHtml}<span>${esc(taskTitle(e))}</span><span class="badge ${base}">${esc(type ? type.name : BASES[base])}</span><span class="state-label ${e.status}" title="Stan zadania">${TASK_STATES[e.status]}</span>${e.azureCompletedH ? `<span class="st-az ${azureMismatch(e, total) ? "az-diff" : ""}" title="Completed Work w Azure (godziny dziesiętnie, z ostatniego pobrania sprintu)${azureMismatch(e, total) ? " – różni się od czasu w aplikacji; wyślij task, żeby nadpisać" : ""}">Azure ${Number(e.azureCompletedH).toFixed(2)} h</span>` : ""}</div>
+              <div class="st-meta" ${storyDetails.has(key) ? "" : "hidden"}><span title="Estymata zadania (Original Estimate)">Estymata: <b>${e.estimateH ? f2(e.estimateH * H) : "—"}</b></span><span title="Czas dziś">Dziś: <b>${f2(dSec)}</b></span><span title="Czas łącznie ze wszystkich dni">Łącznie: <b>${f2(total)}</b></span><span title="Czas łączny w godzinach dziesiętnych – tak trafia do Azure (Completed Work, do 0,01 h)">Azure <b>${hoursOf(total).toFixed(2)}</b></span>${e.azureCompletedH != null ? `<span class="${azureMismatch(e, total) ? "az-diff" : ""}" title="Completed Work w Azure (z ostatniego odświeżenia sprintu)${azureMismatch(e, total) ? " – różni się od czasu w aplikacji; wyślij task, żeby nadpisać" : ""}">w Azure: <b>${Number(e.azureCompletedH).toFixed(2)}</b></span>` : ""}</div>
             </div>
             <div class="st-actions">
               <button type="button" class="btn entry-btn details ${storyDetails.has(key) ? "open" : ""}" data-act="details" aria-expanded="${storyDetails.has(key)}" title="${storyDetails.has(key) ? "Ukryj szczegóły (czas)" : "Pokaż szczegóły: estymata, czas dziś, łącznie, Azure"}" aria-label="Pokaż / ukryj szczegóły">${ICON.chevron}</button>
@@ -752,6 +757,7 @@
     const cards = [];
     for (const s of stories) {
       const id = String(s.id), rows = entries.filter(([, e]) => e.parentId === id).map(([k, e]) => row(k, e)).sort(sortRows);
+      if (mineOnly && !isMine(s) && !rows.length) continue; // „Tylko moje”: historyjki przypisane do Ciebie albo z Twoimi taskami
       const shown = storyMatch(s) ? rows : rows.filter((r) => taskMatches(r.e, q));
       if (q && !storyMatch(s) && !shown.length) continue;
       const url = workItemUrl(id), sumDay = rows.reduce((a, r) => a + r.daySec, 0), sumTotal = rows.reduce((a, r) => a + r.total, 0), np = pendOf(id), closed = closedStory(s);
@@ -801,8 +807,14 @@
       for (const [sid, [t, e]] of drafts) { const f = list.querySelector(`form.story-add[data-story="${CSS.escape(sid)}"]`); if (f) { f.title.value = t; f.est.value = e; } }
     }
     empty.hidden = !!html;
-    setText("story-empty", q ? "Brak User Story ani tasków pasujących do filtra." : "Brak User Story – wybierz sprint w górnej belce (Iteration) albo odśwież z Azure.");
+    setText("story-empty", q ? "Brak User Story ani tasków pasujących do filtra."
+      : mineOnly && stories.length ? "Brak User Story przypisanych do Ciebie w tym sprincie – wyłącz „Tylko moje”, żeby zobaczyć wszystkie."
+      : "Brak User Story – wybierz sprint w górnej belce (Iteration) albo odśwież z Azure.");
   }
+  on("story-mine", "change", () => {
+    try { localStorage.setItem("liczmiczas.storyMine", $("story-mine").checked ? "1" : ""); } catch { /* tryb prywatny */ }
+    lastStoryHtml = ""; renderStoryView();
+  });
   for (const t of document.querySelectorAll(".main-tabs .tab")) t.addEventListener("click", () => {
     mainTab = t.dataset.tab;
     try { localStorage.setItem("liczmiczas.mainTab", mainTab); } catch { /* tryb prywatny */ }
@@ -1317,7 +1329,7 @@
       else cells = `<span>${fmtHM(r.t.work)}</span><span class="${r.t.brk > breakLimit() ? "owed" : ""}" title="${poolTitle(r.t)}">${fmtHM(r.t.brk)}</span>` +
         (r.t.owed >= 30 ? `<span class="owed">${fmtHM(r.t.owed)}</span>` : r.t.overtime >= 30 ? `<span class="over" title="Nadgodziny">+${fmtHM(r.t.overtime)}</span>` : `<span class="free">0:00</span>`);
       // soboty i niedziele są wolne z definicji – przełącznik mają tylko dni robocze
-      const offBtn = r.weekend ? "<span></span>" : `<button type="button" class="month-off ${r.off ? "on" : ""}" data-off="${r.key}" aria-pressed="${!!r.off}" title="${r.off ? `Dzień wolny: ${esc(r.off)} – kliknij, aby zmienić lub cofnąć` : "Oznacz jako dzień wolny (urlop, święto, szkolenie, L4)"}">${r.off ? r.offShort : "W"}</button>`;
+      const offBtn = r.weekend ? "<span></span>" : `<button type="button" class="month-off ${r.off ? "on" : ""}" data-off="${r.key}" aria-pressed="${!!r.off}" title="${r.off ? `Dzień wolny: ${esc(r.off)} – kliknij, aby zmienić lub cofnąć` : "Oznacz jako dzień wolny (urlop, święto, L4)"}">${r.off ? r.offShort : "W"}</button>`;
       const cls = `month-row ${r.weekend || r.holiday ? "weekend" : ""} ${r.holiday ? "holiday" : ""} ${r.isToday ? "today" : ""} ${r.key === selectedDate ? "selected" : ""}`;
       return `<div class="${cls}" data-day="${r.key}">${dayCell}${cells}${offBtn}</div>`;
     };
@@ -1492,7 +1504,7 @@
         <li class="backlog-item ${base} ${running ? "running" : ""} ${e.status}" data-key="${esc(key)}">
           <div class="backlog-title">${wiHtml}<span>${esc(taskTitle(e))}</span>${e.parentId ? `<small class="backlog-parent" title="User Story – rodzic w Azure">↳ ${esc(storyLabel(e.parentId))}</small>` : ""}</div>
           <div class="backlog-meta"><span class="badge ${base}">${esc(type ? type.name : BASES[base])}</span><span class="state-label ${e.status}" title="Stan zadania: New – jeszcze bez wpisów, Active – w pracy, Closed – zamknięte (ikona X tutaj albo na karcie dnia)">${TASK_STATES[e.status]}</span>
-            <span>${sec > 0 ? `łącznie ${fmtHM(sec)}` : "jeszcze bez czasu"}${e.estimateH ? ` / ${fmtHM(e.estimateH * H)}` : ""}${last ? ` · ostatnio ${fmtDatePl(dateKey(new Date(last)))}` : ""}</span></div>
+            <span>${sec > 0 ? `łącznie ${fmtHM(sec)}` : "jeszcze bez czasu"}${e.estimateH ? ` / ${fmtHM(e.estimateH * H)}` : ""}${e.azureCompletedH ? ` · <span title="Completed Work w Azure (godziny dziesiętnie, z ostatniego pobrania sprintu)">w Azure ${Number(e.azureCompletedH).toFixed(2)}</span>` : ""}${last ? ` · ostatnio ${fmtDatePl(dateKey(new Date(last)))}` : ""}</span></div>
           <div class="backlog-actions">
             ${running ? `<button type="button" class="btn" disabled>trwa…</button>` : closedStoryOf(key) ? `<button type="button" class="btn" disabled title="User Story jest zamknięta – nie można wznowić zadania">Zamknięta US</button>` : e.status === "closed" ? `<button type="button" class="btn primary" data-act="resume" title="Przywraca zadanie (stan Active) i od razu je wznawia – nowa karta na dzisiejszej liście">${ICON.play}Wróć</button>` : `<button type="button" class="btn success" data-act="resume" title="Rozpoczyna liczenie czasu tego zadania (nowa karta na dzisiejszej liście)">${ICON.play}${sec > 0 ? "Wznów" : "Rozpocznij"}</button>`}
             <div class="backlog-icons">
@@ -2035,7 +2047,7 @@
     el.className = "pop off-pop";
     el.dataset.key = key;
     el.innerHTML = `<h5>Dzień wolny ${fmtDatePl(key)}</h5>` +
-      Object.entries(OFF_KINDS).map(([k, label]) => `<button type="button" class="btn ${current === k ? "primary" : ""}" data-kind="${k}">${label}</button>`).join("") +
+      OFF_MENU.map((k) => `<button type="button" class="btn ${current === k ? "primary" : ""}" data-kind="${k}">${OFF_KINDS[k]}</button>`).join("") +
       (current ? `<button type="button" class="btn off-clear" data-kind="">Cofnij dzień wolny</button>` : "");
     offPop = el;
     placePop(el, anchor);
@@ -2904,6 +2916,7 @@
   closeStaleDays();
   save();
   renderSettings();
+  try { $("story-mine").checked = localStorage.getItem("liczmiczas.storyMine") === "1"; } catch { /* tryb prywatny */ } // „Tylko moje” (zakładka UserStory) – zapamiętane
   render();
   renderSprintBar();
   $("f-mine").checked = true; // „Moje UserStory” – zawsze domyślnie włączone

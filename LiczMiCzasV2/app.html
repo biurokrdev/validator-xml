@@ -179,6 +179,7 @@
         <ul id="timeline" class="timeline"></ul>
         <p id="empty-info" class="muted">Brak wpisów. Kliknij „Rozpocznij pracę” lub dodaj zadanie.</p>
         <!-- zakładka UserStory: kafel historyjki ze sprintu (numer, tytuł, stan, Story Points, czas) i jej taski z czasem z wybranego dnia -->
+        <label class="story-mine" id="story-mine-wrap" hidden title="Pokazuj tylko User Story przypisane do Ciebie (po koncie albo nazwie z Azure) oraz te, pod którymi masz taski"><input type="checkbox" id="story-mine" /> Tylko moje</label>
         <ul id="story-timeline" class="story-list" hidden></ul>
         <p id="story-empty" class="muted" hidden></p>
       </section>
@@ -201,7 +202,7 @@
             <button type="button" class="btn primary big" id="wd-start">▶ Rozpocznij pracę</button>
             <button type="button" class="btn success big" id="wd-resume" hidden>▶ Wznów pracę</button>
             <button type="button" class="btn danger big" id="wd-stop" hidden>■ Zakończ pracę</button>
-            <button type="button" class="btn big" id="wd-off" title="Oznacza dzisiejszy dzień jako wolny (urlop, święto, L4). Inne dni oznaczysz na liście w „Podsumowaniu miesiąca”.">Dzień wolny</button>
+            <button type="button" class="btn big" id="wd-off" title="Oznacza dzisiejszy dzień jako wolny (urlop, święto, L4). Inne dni oznaczysz na liście w „Podsumowaniu miesiąca”." aria-label="Dzień wolny">▾</button>
           </div>
         </div>
 

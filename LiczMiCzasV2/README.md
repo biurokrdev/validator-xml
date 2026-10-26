@@ -49,8 +49,9 @@ zalogowanym do Azure DevOps w tym samym profilu Chrome; gdy sesja wygaśnie, poj
   dopiero **Wyślij** wysyła, „Anuluj” / Esc przerywa. Poprawki dotyczą tylko tej wysyłki – wpisy w aplikacji zostają, a task liczy się
   za zsynchronizowany względem czasu lokalnego. Wysyłka bierze czas ze wszystkich dni (Completed Work = suma) i pokazuje wynik jako powiadomienie
   u dołu strony; błędy per task – osobne powiadomienie (czerwone). Trwający task jest zawsze niezsynchronizowany (jego czas rośnie). Przy odświeżeniu sprintu wtyczka zapamiętuje też
-  **Completed Work z Azure** każdego Twojego taska i porównuje go z czasem lokalnym: gdy się różnią (ktoś poprawił task w Boards,
-  wysyłka poszła z innej maszyny), task dostaje dopisek „w Azure 4.00” w szczegółach (karta na osi czasu i kafel User Story),
+  **Completed Work z Azure** każdego Twojego taska; task z czasem w Azure ma go zawsze widocznego w zakładce UserStory
+  (dopisek „Azure 4.00 h” przy tytule) i na karteczce w panelu „Lista zadań” („w Azure 4.00”). Gdy czas z Azure różni się od
+  lokalnego (ktoś poprawił task w Boards, wysyłka poszła z innej maszyny), dopisek jest żółty, task dostaje też „w Azure 4.00” w szczegółach (karta na osi czasu i kafel User Story),
   liczy się jako niezsynchronizowany (ikona, samolocik), a dymek po odświeżeniu mówi, ile tasków ma inny czas; wysyłka nadpisuje
   wartość w Azure czasem lokalnym. Do Azure trafiają **tylko taski kategorii praca** –
   wpisy typu scrum, przerwa i inne nie są wysyłane (ani do pliku CSV), nie liczą się jako niezsynchronizowane i nie dostają ikony.
@@ -157,7 +158,9 @@ wpis, popraw jego godziny ołówkiem. „Rozpoczęto pracę” nie ma „Usuń�
 
 **Zakładki głównego widoku: Taski / UserStory** (nad formularzem „Zadanie”). „Taski” to wszystko jak dotąd: formularz
 i oś czasu opisana wyżej. „UserStory” chowa formularz i oś czasu – zostaje sama lista „Lista moich zadań” (zawsze na dziś, bez wyboru
-dnia; z filtrem), która jak w AsystentCzasu pokazuje kafle wszystkich User Story ze sprintu: numer (link do Azure), tytuł, stan,
+dnia; z filtrem), która jak w AsystentCzasu pokazuje kafle wszystkich User Story ze sprintu (checkbox **Tylko moje** nad listą
+zawęża kafle do historyjek przypisanych do Ciebie – po koncie albo nazwie z Azure – oraz tych, pod którymi masz taski; wybór jest
+zapamiętywany): numer (link do Azure), tytuł, stan,
 **Estymata** (Story Points × ustawienie „1 Story Point =”, domyślnie 6:00; bez SP w Azure – suma estymat tasków), **Dziś** (czas
 tasków dzisiaj, zegar), **Łącznie**, liczbę tasków, przypisanie; przy niezsynchronizowanych taskach samolocik z liczbą (wysyła taski
 tej historyjki), a otwarta historyjka (New / Active) ma pod nagłówkiem prostą formatkę „tytuł + estymata + Dodaj”: nowy task trafia na listę ze
@@ -333,8 +336,9 @@ dzisiejszy dzień ma niebieski znacznik. Kliknięcie wiersza pokazuje ten dzień
 
 - **Dzień roboczy z pracą** – trzy wartości: praca nad zadaniami, pula **Inne + scrum** (scrum + inne + przerwa, jak na kafelku;
   żółta po przekroczeniu limitu, rozbicie w dymku po najechaniu) i czas do odpracowania (żółty). Gdy nie ma nic do odpracowania, a są nadgodziny, trzecia kolumna pokazuje je jako `+0:30`.
-- **Dzień wolny** oznacza się ręcznie, wybierając **rodzaj: urlop, święto, szkolenie albo L4**. Menu z rodzajami otwiera
-  przycisk **Dzień wolny ▾** w panelu „Dzień pracy” (dla dzisiaj, dopóki praca nie jest rozpoczęta) albo kółko **W** na końcu
+- **Dzień wolny** oznacza się ręcznie, wybierając **rodzaj: urlop, święto albo L4** (rodzaj „szkolenie” zniknął z menu jako
+  mylący; dni oznaczone nim wcześniej wyświetlają się bez zmian). Menu z rodzajami otwiera
+  przycisk ze strzałką **▾** w panelu „Dzień pracy” (sama ikonka, opis w dymku; dla dzisiaj, dopóki praca nie jest rozpoczęta) albo kółko **W** na końcu
   wiersza dowolnego dnia roboczego na liście miesiąca – także wstecz, gdy się zapomniało, i z wyprzedzeniem. Ponowne kliknięcie
   pozwala zmienić rodzaj albo wybrać „Cofnij dzień wolny”. Wiersz pokazuje rodzaj na niebiesko, a kółko jego skrót (U, Ś, Sz, L4);
   statystyka miesiąca podaje liczbę dni wolnych z podziałem na rodzaje, a kolumna „Dzień wolny” w CSV „Dni” – rodzaj.
