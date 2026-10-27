@@ -129,6 +129,14 @@ const Azure = (() => {
     });
   }
 
+  /** Completed Work wszystkich tasków sprintu (dowolny właściciel, bez Removed) – suma czasu per User Story na kaflu. */
+  async function sprintWork(cfg, iterationPath) {
+    const ids = await queryIds(cfg, `[System.WorkItemType] = 'Task' AND [System.IterationPath] UNDER '${wiqlText(iterationPath)}' AND [System.State] <> 'Removed'`);
+    if (!ids.length) return [];
+    return (await fetchItems(cfg, ids, ["System.Id", F.parent, F.completed]))
+      .map((it) => ({ id: it.id, parentId: it.fields?.[F.parent] || null, completedH: it.fields?.[F.completed] ?? null }));
+  }
+
   /**
    * Nowy Task pod User Story: tytuł, przypisanie, obszar i iteracja historyjki, estymata (Original + Remaining), Completed Work
    * i link rodzic → dziecko (Hierarchy-Reverse). Task zamknięty w aplikacji dostaje potem stan Closed (Agile) / Done (Scrum).
@@ -201,11 +209,13 @@ const Azure = (() => {
       sprintStories: async (cfg, p) => { await delay(300); return (stories[p] || []).map((x) => ({ ...x })); },
       storiesByIds: async (cfg, ids) => { await delay(150); const all = Object.values(stories).flat(); return ids.map((id) => all.find((s) => String(s.id) === String(id))).filter(Boolean).map((x) => ({ ...x })); },
       sprintTasks: async (cfg, p) => { await delay(300); return (tasks[p] || []).map((x) => ({ ...x })); },
+      sprintWork: async (cfg, p) => { await delay(200); const extra = { "Projekt\\Sprint 23": [{ id: 7031, parentId: 703, completedH: 3.5 }, { id: 7032, parentId: 703, completedH: 1.25 }] };
+        return [...(tasks[p] || []).map((t) => ({ id: t.id, parentId: t.parentId, completedH: t.completedH ?? (t.state === "Closed" ? t.estimateH : null) })), ...(extra[p] || [])]; },
       createTask: async (cfg, story, { title }) => { await delay(400); const id = nextId(); console.info("[MOCK] createTask", story.id, title, "→ #" + id); return { id, url: "#" }; },
       setWork: async (cfg, id, w) => { await delay(250); console.info("[MOCK] setWork", id, w); },
     };
   })();
 
-  const Real = { configFrom, me, iterations, sprintStories, storiesByIds, sprintTasks, createTask, setWork, AuthError };
+  const Real = { configFrom, me, iterations, sprintStories, storiesByIds, sprintTasks, sprintWork, createTask, setWork, AuthError };
   return MOCK ? Mock : Real;
 })();

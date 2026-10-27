@@ -761,6 +761,8 @@
       const shown = storyMatch(s) ? rows : rows.filter((r) => taskMatches(r.e, q));
       if (q && !storyMatch(s) && !shown.length) continue;
       const url = workItemUrl(id), sumDay = rows.reduce((a, r) => a + r.daySec, 0), sumTotal = rows.reduce((a, r) => a + r.total, 0), np = pendOf(id), closed = closedStory(s);
+      // suma Completed Work z Azure: wszystkie taski historyjki (s.azH z pobrania sprintu); starsze dane bez azH – przynajmniej Twoje taski
+      const sumAz = Number(s.azH) || rows.reduce((a, r) => a + (Number(r.e.azureCompletedH) || 0), 0);
       // estymata historyjki: Story Points × „1 Story Point =” (ustawienia); bez SP w Azure – suma estymat jej tasków
       const spH = S().spHours || 0, estSec = s.sp != null && spH ? s.sp * spH * H : rows.reduce((a, r) => a + (r.e.estimateH || 0) * H, 0);
       const estTitle = s.sp != null && spH ? `Story Points: ${s.sp} × ${fmtHM(spH * H)} (ustawienia: „1 Story Point =”)` : "Suma estymat tasków – historyjka nie ma Story Points w Azure";
@@ -774,6 +776,7 @@
                 <span title="${esc(estTitle)}">Estymata: <b>${f2(estSec)}</b></span>
                 <span class="story-total" title="Czas tasków tej historyjki dziś">${ICON.clock}Dziś: <b>${f2(sumDay)}</b></span>
                 <span title="Czas tasków tej historyjki łącznie (także zamkniętych)">Łącznie: <b>${f2(sumTotal)}</b></span>
+                ${sumAz ? `<span class="st-az" title="Suma Completed Work wszystkich tasków tej historyjki w Azure – także cudzych (godziny dziesiętnie, z ostatniego pobrania sprintu)">Azure ${sumAz.toFixed(2)} h</span>` : ""}
                 <span>${plural(rows.length, "task", "taski", "tasków")}</span>
                 ${s.assigned ? `<span title="Przypisana do">${esc(s.assigned)}</span>` : ""}
               </div>
@@ -1496,7 +1499,7 @@
     $("sprint-stories").hidden = !Object.keys(state.stories).length;
     setText("sprint-stories-count", `(${stories.length})`);
     const pendOf = (id) => [...pending.keys()].filter((k) => state.backlog[k]?.parentId === id).length;
-    $("sprint-stories-list").innerHTML = stories.map((s) => { const u = workItemUrl(s.id), np = pendOf(s.id); return `<li data-story="${esc(s.id)}">${u ? `<a class="entry-wi" href="${esc(u)}" target="_blank" rel="noopener">#${esc(s.id)}</a>` : `<span class="entry-wi">#${esc(s.id)}</span>`}<span class="st-title" title="${esc(s.title)}">${esc(s.title)}</span><span class="muted small">${esc(s.state || "")}${s.sp != null ? ` · ${esc(s.sp)} SP` : ""}${s.assigned ? ` · ${esc(s.assigned)}` : ""}</span>${np ? `<button type="button" class="btn st-push" data-story-push title="${plural(np, "niezsynchronizowany task", "niezsynchronizowane taski", "niezsynchronizowanych tasków")} pod tą User Story – wyślij do Azure">${ICON.plane}${np}</button>` : ""}</li>`; }).join("") || `<li class="muted">Brak User Story pasujących do wyszukiwania.</li>`;
+    $("sprint-stories-list").innerHTML = stories.map((s) => { const u = workItemUrl(s.id), np = pendOf(s.id); return `<li data-story="${esc(s.id)}">${u ? `<a class="entry-wi" href="${esc(u)}" target="_blank" rel="noopener">#${esc(s.id)}</a>` : `<span class="entry-wi">#${esc(s.id)}</span>`}<span class="st-title" title="${esc(s.title)}">${esc(s.title)}</span><span class="muted small">${esc(s.state || "")}${s.sp != null ? ` · ${esc(s.sp)} SP` : ""}${s.assigned ? ` · ${esc(s.assigned)}` : ""}${Number(s.azH) ? ` · <span title="Suma Completed Work wszystkich tasków tej historyjki w Azure (godziny dziesiętnie)">Azure ${Number(s.azH).toFixed(2)} h</span>` : ""}</span>${np ? `<button type="button" class="btn st-push" data-story-push title="${plural(np, "niezsynchronizowany task", "niezsynchronizowane taski", "niezsynchronizowanych tasków")} pod tą User Story – wyślij do Azure">${ICON.plane}${np}</button>` : ""}</li>`; }).join("") || `<li class="muted">Brak User Story pasujących do wyszukiwania.</li>`;
     const html = items.map(({ key, e, sec, last, entries }) => {
       const running = key === runningKey, url = workItemUrl(e.wi), type = types().find((x) => x.id === e.typeId), base = type ? type.base : BASES[e.type] ? e.type : "praca";
       const wiHtml = !e.wi ? "" : url ? `<a class="entry-wi" href="${esc(url)}" target="_blank" rel="noopener">#${esc(e.wi)}</a>` : `<span class="entry-wi">#${esc(e.wi)}</span>`;
@@ -2615,7 +2618,8 @@
     if (!sprintPath || !cfg || sprintBusy) return;
     sprintBusy = true; $("sprint-refresh").disabled = true; sprintStatus("Pobieranie…");
     try {
-      const [who, stories, tasks] = await Promise.all([Azure.me(cfg).catch(() => null), Azure.sprintStories(cfg, sprintPath), Azure.sprintTasks(cfg, sprintPath)]);
+      const [who, stories, tasks, work] = await Promise.all([Azure.me(cfg).catch(() => null), Azure.sprintStories(cfg, sprintPath), Azure.sprintTasks(cfg, sprintPath),
+        Azure.sprintWork(cfg, sprintPath).catch(() => [])]); // Completed Work wszystkich tasków sprintu (także cudzych) – sumy na kaflach User Story
       if (who?.account) S().azureUser = who.account; // przypisanie nowych tasków w Azure
       if (who?.name) S().azureUserName = who.name; // do rozpoznania „moich” historyjek (Azure zwraca w Assigned To konto albo nazwę)
       // historyjki: ze sprintu + te spoza niego, pod którymi są jeszcze niewysłane taski (potrzebne do „Wyślij do Azure”)
@@ -2628,6 +2632,10 @@
       if (missing.length) for (const s of await Azure.storiesByIds(cfg, missing).catch(() => [])) next[String(s.id)] = { id: String(s.id), title: (s.title || "").trim() || `User Story #${s.id}`, state: s.state, kind: s.type, area: s.area, iteration: s.iteration,
         project: s.project, sp: s.storyPoints, ...(s.assigned ? { assigned: s.assigned } : {}) };
       for (const id of keep) if (!next[id] && state.stories[id]) next[id] = state.stories[id];
+      // suma Completed Work tasków per historyjka (wszyscy właściciele); historyjki spoza sprintu zachowują poprzednią wartość
+      const azSum = {};
+      for (const w of work) if (w.parentId && w.completedH) azSum[String(w.parentId)] = (azSum[String(w.parentId)] || 0) + w.completedH;
+      for (const [id, st] of Object.entries(next)) st.azH = azSum[id] ?? st.azH ?? 0;
       state.stories = next;
       // taski: nowe trafiają na listę (typ „zadanie”, estymata i stan z Azure); znane – także te z samym tytułem – dostają numer i rodzica, typ i estymata lokalna zostają
       const defType = types().find((t) => t.base === "praca") ?? types()[0];

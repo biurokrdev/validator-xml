@@ -162,7 +162,9 @@ dnia; z filtrem), która jak w AsystentCzasu pokazuje kafle wszystkich User Stor
 zawęża kafle do historyjek przypisanych do Ciebie – po koncie albo nazwie z Azure – oraz tych, pod którymi masz taski; wybór jest
 zapamiętywany): numer (link do Azure), tytuł, stan,
 **Estymata** (Story Points × ustawienie „1 Story Point =”, domyślnie 6:00; bez SP w Azure – suma estymat tasków), **Dziś** (czas
-tasków dzisiaj, zegar), **Łącznie**, liczbę tasków, przypisanie; przy niezsynchronizowanych taskach samolocik z liczbą (wysyła taski
+tasków dzisiaj, zegar), **Łącznie** (czas naliczony w aplikacji), **Azure X h** (suma Completed Work **wszystkich** tasków historyjki w Azure, także
+cudzych – wtyczka przy odświeżeniu sprintu dociąga Completed Work każdego taska sprintu; widać, ile czasu historyjka już zajęła,
+zanim cokolwiek naliczysz lokalnie; ta sama wartość jest przy historyjce na liście „User Story w sprincie” w panelu), liczbę tasków, przypisanie; przy niezsynchronizowanych taskach samolocik z liczbą (wysyła taski
 tej historyjki), a otwarta historyjka (New / Active) ma pod nagłówkiem prostą formatkę „tytuł + estymata + Dodaj”: nowy task trafia na listę ze
 stanem New pod tą historyjką (typ „zadanie”), numer dostanie w Azure przy wysyłce; wpisany, niewysłany tekst nie ginie przy
 odświeżaniu listy. W kaflu są taski historyjki
