@@ -1037,6 +1037,9 @@ dialog.wide { width: min(1180px, 96vw); }
 .story-task.closed { opacity: 0.65; }
 .st-main { flex: 1; min-width: 0; }
 .st-title { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; font-weight: 600; overflow-wrap: anywhere; }
+/* druga linia taska: tag typu + stan + przypisanie (pod tytułem) */
+.st-tags { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin-top: 3px; }
+.st-assigned { font-size: 12px; color: var(--text-secondary); }
 .st-meta { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 3px; font-size: 12px; color: var(--text-secondary); font-variant-numeric: tabular-nums; }
 .st-actions { display: flex; gap: 4px; align-items: center; flex: none; }
 .story-none { margin: 8px 0 0; font-size: 12px; }
@@ -1054,7 +1057,7 @@ dialog.wide { width: min(1180px, 96vw); }
 /* Completed Work z Azure przy tasku (zakładka UserStory) – czerwony, gdy różni się od czasu w aplikacji */
 .st-az { font-size: 12px; font-weight: 400; color: var(--text-secondary); font-variant-numeric: tabular-nums; }
 .st-az.az-diff { color: var(--warn); } /* jak .az-diff w szczegółach – inny czas niż lokalnie */
-#f-story.invalid { border-color: var(--danger); box-shadow: inset 0 0 0 1px var(--danger); }
+#f-story.invalid, #e-parent.invalid { border-color: var(--danger); box-shadow: inset 0 0 0 1px var(--danger); }
 /* przekroczona estymata: task (łącznie > estymata) i User Story (suma czasu tasków > estymata z SP) – lekkie czerwone tło, czerwona krawędź i wartości */
 .story-task.over-est { background: var(--danger-light); border-color: var(--danger); }
 .story-task.over-est .st-meta { color: var(--danger); }

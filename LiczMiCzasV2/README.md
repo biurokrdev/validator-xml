@@ -49,9 +49,9 @@ zalogowanym do Azure DevOps w tym samym profilu Chrome; gdy sesja wygaśnie, poj
   dopiero **Wyślij** wysyła, „Anuluj” / Esc przerywa. Poprawki dotyczą tylko tej wysyłki – wpisy w aplikacji zostają, a task liczy się
   za zsynchronizowany względem czasu lokalnego. Wysyłka bierze czas ze wszystkich dni (Completed Work = suma) i pokazuje wynik jako powiadomienie
   u dołu strony; błędy per task – osobne powiadomienie (czerwone). Trwający task jest zawsze niezsynchronizowany (jego czas rośnie). Przy odświeżeniu sprintu wtyczka zapamiętuje też
-  **Completed Work z Azure** każdego Twojego taska; task z czasem w Azure ma go zawsze widocznego w zakładce UserStory
-  (dopisek „Azure 4.00 h” przy tytule) i na karteczce w panelu „Lista zadań” („w Azure 4.00”). Gdy czas z Azure różni się od
-  lokalnego (ktoś poprawił task w Boards, wysyłka poszła z innej maszyny), dopisek jest żółty, task dostaje też „w Azure 4.00” w szczegółach (karta na osi czasu i kafel User Story),
+  **Completed Work z Azure** każdego Twojego taska i wlicza go do pola **Łącznie** taska (czas zanotowany w Azure + lokalny
+  jeszcze nie wysłany – jedna wartość zamiast kilku pól czasu). Gdy czas z Azure różni się od
+  lokalnego (ktoś poprawił task w Boards, wysyłka poszła z innej maszyny), task
   liczy się jako niezsynchronizowany (ikona, samolocik), a dymek po odświeżeniu mówi, ile tasków ma inny czas; wysyłka nadpisuje
   wartość w Azure czasem lokalnym. Do Azure trafiają **tylko taski kategorii praca** –
   wpisy typu scrum, przerwa i inne nie są wysyłane (ani do pliku CSV), nie liczą się jako niezsynchronizowane i nie dostają ikony.
@@ -163,15 +163,16 @@ zawęża kafle do historyjek przypisanych do Ciebie – po koncie albo nazwie z 
 zapamiętywany): numer (link do Azure), tytuł, stan,
 **Estymata** (Story Points z Azure pokazywane **1:1, bez żadnego przeliczania** – wpisane 21 to „21”, 13.5 to „13.5”; w zespole
 czytamy tę liczbę jak godziny, ale w Azure to nadal pole Story Points; historyjka bez SP – suma estymat tasków, h:mm), **Dziś** (czas
-tasków dzisiaj, zegar), **Łącznie** (czas naliczony w aplikacji), **Azure X h** (suma Completed Work **wszystkich** tasków historyjki w Azure, także
-cudzych – wtyczka przy odświeżeniu sprintu dociąga Completed Work każdego taska sprintu; widać, ile czasu historyjka już zajęła,
-zanim cokolwiek naliczysz lokalnie; ta sama wartość jest przy historyjce na liście „User Story w sprincie” w panelu), liczbę tasków, przypisanie; przy niezsynchronizowanych taskach samolocik z liczbą (wysyła taski
+tasków dzisiaj, zegar), **Łącznie** (czas zanotowany w Azure – Completed Work **wszystkich** tasków
+historyjki, także cudzych, dociągany przy odświeżeniu sprintu – plus lokalny czas jeszcze nie wysłany; jedna wartość, widać ile
+historyjka zajęła, zanim cokolwiek naliczysz lokalnie), liczbę tasków, przypisanie; przy niezsynchronizowanych taskach samolocik z liczbą (wysyła taski
 tej historyjki), a otwarta historyjka (New / Active) ma pod nagłówkiem prostą formatkę „tytuł + estymata + Dodaj”: nowy task trafia na listę ze
 stanem New pod tą historyjką (typ „zadanie”), numer dostanie w Azure przy wysyłce; wpisany, niewysłany tekst nie ginie przy
 odświeżaniu listy. W kaflu są taski historyjki
-(także zamknięte); ich czasy są domyślnie schowane – strzałka „pokaż / ukryj szczegóły” przy tasku rozwija wiersz
-„Estymata: 18:00 · Dziś: 00:04 · Łącznie: 00:04 · Azure 0.25” (ostatnia wartość to czas łączny w godzinach dziesiętnych – tak trafia
-do Azure jako Completed Work); rozwinięcie zostaje do przeładowania strony. Obok są same ikony (opisy w dymkach): ▶ Rozpocznij / Wznów / Wróć (zakłada
+(także zamknięte): tytuł w pierwszej linii, pod nim tag typu, stan i osoba przypisana w Azure (nowy task bez numeru pokazuje
+Ciebie – przy wysyłce zostanie przypisany do Ciebie); ich czasy są domyślnie schowane – strzałka „pokaż / ukryj szczegóły” przy tasku rozwija wiersz
+„Estymata: 18:00 · Dziś: 00:04 · Łącznie: 02:04” (Łącznie = czas zanotowany w Azure + lokalny jeszcze nie wysłany – tylko te trzy
+wartości, bez dodatkowych pól czasu); rozwinięcie zostaje do przeładowania strony. Obok są same ikony (opisy w dymkach): ▶ Rozpocznij / Wznów / Wróć (zakłada
 wpis dziś i od razu przełącza na zakładkę Taski z osią czasu na dzisiaj), ■ Zatrzymaj, ✕ Zamknij task (stan Closed; trwający jest
 najpierw zatrzymany), synchronizacja i edycja.
 **Przekroczona estymata** jest wyróżniona graficznie (lekkie czerwone tło, czerwona krawędź i czerwone wartości, bez opisów):
@@ -185,7 +186,7 @@ historyjkę), a w panelu „Lista zadań” zamiast „Wznów” jest nieaktywne
 „Wskaż User Story”). Dzisiejsze taski bez historyjki są w kaflu „Bez User Story”. Filtr działa w obu zakładkach (w UserStory po numerze
 i tytule historyjki albo jej tasków), wybrana zakładka jest zapamiętana.
 
-**Przerwa → zadanie** – przycisk „Przypisz zadanie” na karcie przerwy (także trwającej). Okno otwiera się puste: podajesz zadanie – wpisując je albo
+**Przerwa → zadanie** – przycisk „Przypisz Task” na karcie przerwy (także trwającej; okno „Przypisz Task do przerwy”). Okno otwiera się puste: podajesz zadanie – wpisując je albo
 klikając **lupę przy polu Task (Azure)**, która otwiera wyszukiwarkę po liście zadań (tylko zadania z numerem Task (Azure), bez zamkniętych, ostatnio używane na górze;
 klik albo Enter wypełnia Task, tytuł, typ i estymatę) – i godzinę, od której trwa: zostawiona bez zmian zamienia całą przerwę, późniejsza dzieli wpis – do niej przerwa,
 od niej zadanie (trwająca przerwa liczy dalej już jako zadanie). Jeśli takie zadanie było już dziś, dochodzi do niego kolejny wpis.
@@ -194,9 +195,9 @@ Ikona ✎ pozwala poprawić godziny wpisu, ID/tytuł/typ/estymatę zadania, podp
 wszystkich wpisów zadania) i komentarz. Karta zadania z historyjką pokazuje ją w linii etykiet nad tytułem, obok typu
 („User Story: #400 …”); w „Liście zadań” podsumowania dnia i w wersji tekstowej historyjka jest przy zadaniu („↳ #400 …”). Licznik wpisu (lewa kolumna) ma po „/” ten
 sam czas w jednostce Azure („00:04:12 / 0.07” – godziny dziesiętnie, do 0,01 h). Szczegóły czasu zadania są domyślnie schowane –
-strzałka „pokaż / ukryj szczegóły” (pierwsza ikona na karcie) rozwija linię „Estymata: 03:00 · Dziś: 00:04 · Łącznie: 00:04 ·
-Azure 0.07” (Łącznie = ze wszystkich dni po numerze Azure; „Azure” to ten sam czas łączny w godzinach dziesiętnych – tak trafia
-do Azure jako Completed Work; bez estymaty – kreska); rozwinięcie zostaje do przeładowania strony. Ta sama linia jest zawsze
+strzałka „pokaż / ukryj szczegóły” (pierwsza ikona na karcie) rozwija linię „Estymata: 03:00 · Dziś: 00:04 · Łącznie: 02:04”
+(Łącznie = czas zanotowany w Azure + lokalny jeszcze nie wysłany, ze wszystkich dni po numerze Azure; bez estymaty – kreska);
+rozwinięcie zostaje do przeładowania strony. Ta sama linia jest zawsze
 w „Liście zadań” podsumowania dnia. Gdy zadanie ma podpiętą User Story, pole „Typ” w oknie edycji jest ukryte – typ wynika z historyjki
 (task pod User Story to zawsze „zadanie”, kategoria praca); po odpięciu historyjki pole wraca. Godzinę wpisuje się z klawiatury
 (`930`, `9:30`, `9.30`, samo `9` = 09:00) albo wybiera z **siatki** pod ikoną zegara: 24 godziny i 60 minut widoczne naraz,
@@ -219,7 +220,8 @@ na wykresie aktywności taka godzina jest przeskalowana do 60 min i opisana pod 
 ## Lista zadań (panel wysuwany)
 
 
-Przycisk ☰ w lewym górnym rogu wysuwa z lewej **listę zadań** – rejestr wszystkich zadań, nad którymi pracujesz, żeby nie
+Przycisk ☰ jest obecnie **ukryty** (panel zostaje w kodzie – rejestr dalej działa w tle, zadania trafiają do niego same).
+Wysuwał z lewej **listę zadań** – rejestr wszystkich zadań, nad którymi pracujesz, żeby nie
 wpisywać ich każdego dnia od nowa. Trafiają tam same: każde zadanie rozpoczęte w aplikacji (z Task (Azure) albo z samym
 tytułem), także te z dni sprzed wprowadzenia listy. Zadania łączą się po ID Azure, a bez ID – po tytule.
 

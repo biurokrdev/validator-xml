@@ -120,12 +120,12 @@ const Azure = (() => {
   async function sprintTasks(cfg, iterationPath) {
     const ids = await queryIds(cfg, `[System.WorkItemType] = 'Task' AND [System.AssignedTo] = @Me AND [System.IterationPath] UNDER '${wiqlText(iterationPath)}' AND [System.State] <> 'Removed'`);
     if (!ids.length) return [];
-    const items = await fetchItems(cfg, ids, ["System.Id", F.title, F.state, F.project, F.parent, F.area, F.iteration, F.est, F.remaining, F.completed]);
+    const items = await fetchItems(cfg, ids, ["System.Id", F.title, F.state, F.project, F.parent, F.area, F.iteration, F.assigned, F.est, F.remaining, F.completed]);
     const byId = new Map(items.map((it) => [it.id, it]));
     return ids.map((id) => byId.get(id)).filter(Boolean).map((it) => {
       const f = it.fields || {}, project = f[F.project] || cfg.project || "";
       return { id: it.id, title: f[F.title] || "", state: f[F.state] || "", project, area: f[F.area] || "", iteration: f[F.iteration] || "",
-        estimateH: f[F.est] ?? null, remainingH: f[F.remaining] ?? null, completedH: f[F.completed] ?? null, parentId: f[F.parent] || null, url: itemUrl(cfg, project, it.id) };
+        assigned: person(f[F.assigned]), estimateH: f[F.est] ?? null, remainingH: f[F.remaining] ?? null, completedH: f[F.completed] ?? null, parentId: f[F.parent] || null, url: itemUrl(cfg, project, it.id) };
     });
   }
 
@@ -138,8 +138,9 @@ const Azure = (() => {
   }
 
   /**
-   * Nowy Task pod User Story: tytuł, przypisanie, obszar i iteracja historyjki, estymata (Original + Remaining), Completed Work
-   * i link rodzic → dziecko (Hierarchy-Reverse). Task zamknięty w aplikacji dostaje potem stan Closed (Agile) / Done (Scrum).
+   * Nowy Task pod User Story: tytuł, przypisanie, obszar i iteracja historyjki, estymata (tylko Original Estimate – Remaining
+   * Work zostaje puste), Completed Work i link rodzic → dziecko (Hierarchy-Reverse). Task zamknięty w aplikacji dostaje potem
+   * stan Closed (Agile) / Done (Scrum).
    */
   async function createTask(cfg, story, { title, assignee, estimateH, completedH, closed }) {
     const project = story.project || cfg.project;
@@ -150,7 +151,7 @@ const Azure = (() => {
       ...(assignee ? [{ op: "add", path: `/fields/${F.assigned}`, value: assignee }] : []),
       ...(story.area ? [{ op: "add", path: `/fields/${F.area}`, value: story.area }] : []),
       ...(story.iteration ? [{ op: "add", path: `/fields/${F.iteration}`, value: story.iteration }] : []),
-      ...(est ? [{ op: "add", path: `/fields/${F.est}`, value: round2(est) }, { op: "add", path: `/fields/${F.remaining}`, value: round2(Math.max(0, est - done)) }] : []),
+      ...(est ? [{ op: "add", path: `/fields/${F.est}`, value: round2(est) }] : []), // bez Remaining Work – przy nowym tasku zostaje puste
       ...(done ? [{ op: "add", path: `/fields/${F.completed}`, value: round2(done) }] : []),
       { op: "add", path: "/relations/-", value: { rel: "System.LinkTypes.Hierarchy-Reverse", url: `${cfg.base}/_apis/wit/workItems/${story.id}` } },
     ];
@@ -208,7 +209,7 @@ const Azure = (() => {
       iterations: async () => { await delay(250); return sprints.map((x) => ({ ...x })); },
       sprintStories: async (cfg, p) => { await delay(300); return (stories[p] || []).map((x) => ({ ...x })); },
       storiesByIds: async (cfg, ids) => { await delay(150); const all = Object.values(stories).flat(); return ids.map((id) => all.find((s) => String(s.id) === String(id))).filter(Boolean).map((x) => ({ ...x })); },
-      sprintTasks: async (cfg, p) => { await delay(300); return (tasks[p] || []).map((x) => ({ ...x })); },
+      sprintTasks: async (cfg, p) => { await delay(300); return (tasks[p] || []).map((x) => ({ ...x, assigned: "Jan Kowalski" })); },
       sprintWork: async (cfg, p) => { await delay(200); const extra = { "Projekt\\Sprint 23": [{ id: 7031, parentId: 703, completedH: 3.5 }, { id: 7032, parentId: 703, completedH: 1.25 }] };
         return [...(tasks[p] || []).map((t) => ({ id: t.id, parentId: t.parentId, completedH: t.completedH ?? (t.state === "Closed" ? t.estimateH : null) })), ...(extra[p] || [])]; },
       createTask: async (cfg, story, { title }) => { await delay(400); const id = nextId(); console.info("[MOCK] createTask", story.id, title, "→ #" + id); return { id, url: "#" }; },

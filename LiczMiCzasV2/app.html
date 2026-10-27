@@ -12,7 +12,8 @@
 <body>
   <header class="topbar">
     <div class="brand">
-      <button type="button" class="btn icon-btn" id="backlog-toggle" title="Lista zadań – wyszukaj zadanie i wznów je bez wpisywania od nowa" aria-label="Lista zadań" aria-expanded="false" aria-controls="backlog">
+      <!-- przycisk ukryty na życzenie – panel „Lista zadań” zostaje w kodzie (zadania i tak trafiają do rejestru same) -->
+      <button type="button" class="btn icon-btn" id="backlog-toggle" hidden title="Lista zadań – wyszukaj zadanie i wznów je bez wpisywania od nowa" aria-label="Lista zadań" aria-expanded="false" aria-controls="backlog">
         <svg viewBox="0 0 20 20" width="18" height="18" fill="currentColor" aria-hidden="true"><path d="M3 4.75A.75.75 0 0 1 3.75 4h12.5a.75.75 0 0 1 0 1.5H3.75A.75.75 0 0 1 3 4.75zm0 5.25a.75.75 0 0 1 .75-.75h12.5a.75.75 0 0 1 0 1.5H3.75A.75.75 0 0 1 3 10zm.75 4.5a.75.75 0 0 0 0 1.5h12.5a.75.75 0 0 0 0-1.5H3.75z"/></svg>
       </button>
       <span class="logo" aria-hidden="true">
@@ -587,7 +588,7 @@
   <!-- Dialog: zamiana przerwy na zadanie -->
   <dialog id="convert-dialog">
     <form method="dialog" class="edit-form" id="convert-form">
-      <h3>Przypisz zadanie do przerwy</h3>
+      <h3>Przypisz Task do przerwy</h3>
       <p class="muted small" id="c-info"></p>
       <label><span>Task (Azure)</span><span class="field-btn"><input type="text" id="c-wi" placeholder="np. 12345" list="wi-suggestions" autocomplete="off" /><button type="button" class="btn icon-btn field-pick" data-pick="convert" title="Wyszukaj zadanie z listy zadań" aria-label="Wyszukaj zadanie z listy zadań"></button></span></label>
       <label><span>Tytuł</span><input type="text" id="c-title" placeholder="Opis zadania" autocomplete="off" /></label>
@@ -605,7 +606,7 @@
       <p class="muted small" id="c-hint"></p>
       <div class="actions">
         <button type="button" class="btn" id="c-cancel">Anuluj</button>
-        <button type="submit" class="btn primary">Przypisz zadanie</button>
+        <button type="submit" class="btn primary">Przypisz Task</button>
       </div>
     </form>
   </dialog>
@@ -644,12 +645,12 @@
         <label><span>Task (Azure)</span><input type="text" id="e-wi" /></label>
         <label><span>Tytuł</span><input type="text" id="e-title" /></label>
         <div class="settings-grid">
-          <label id="e-type-wrap">
+          <label id="e-type-wrap" class="grow">
             <span>Typ</span>
             <select id="e-type"></select>
           </label>
         </div>
-        <label id="e-parent-wrap"><span>User Story (rodzic w Azure)</span><select id="e-parent"></select></label>
+        <label id="e-parent-wrap"><span>User Story (rodzic w Azure)</span><input type="text" id="e-parent" placeholder="wpisz numer albo tytuł (puste = bez historyjki)" autocomplete="off" spellcheck="false" /></label>
         <p class="muted small">Zmiana ID, tytułu, typu, estymaty i User Story dotyczy wszystkich wpisów tego zadania.</p>
       </div>
       <div class="settings-grid three">

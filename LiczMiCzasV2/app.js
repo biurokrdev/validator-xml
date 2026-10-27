@@ -164,10 +164,10 @@
   // karta zadania: estymata, czas dziś, łącznie ze wszystkich dni i ten sam czas łączny w godzinach dziesiętnych (tak trafia do Azure jako Completed Work)
   /** Completed Work zapamiętany z Azure przy odświeżeniu sprintu różni się od czasu lokalnego (do 0,01 h)? → "4.00" albo null. */
   const azureMismatch = (entry, totalSec) => (entry && entry.azureCompletedH != null && Number(entry.azureCompletedH).toFixed(2) !== azureH(totalSec) ? Number(entry.azureCompletedH).toFixed(2) : null);
-  const taskInfo = (daySec, totalSec, estSec, entry = null) => {
-    const az = azureMismatch(entry, totalSec);
-    return `Estymata: ${estSec ? fmtHM2(estSec) : "—"} · Dziś: ${fmtHM2(daySec)} · Łącznie: ${fmtHM2(totalSec)} · Azure ${azureH(totalSec)}${az ? ` (w Azure ${az})` : ""}`;
-  };
+  /** „Łącznie” taska: czas zanotowany w Azure (Completed Work z ostatniego pobrania) + lokalny jeszcze nie wysłany (ponad ostatnio wysłany); bez danych z Azure – czas lokalny. */
+  const combinedSec = (entry, totalSec) => { const az = entry?.azureCompletedH; if (az == null || isNaN(Number(az))) return totalSec; return Math.round(Number(az) * H) + Math.max(0, totalSec - (entry.sentSec ?? 0)); };
+  const taskInfo = (daySec, totalSec, estSec, entry = null) =>
+    `Estymata: ${estSec ? fmtHM2(estSec) : "—"} · Dziś: ${fmtHM2(daySec)} · Łącznie: ${fmtHM2(combinedSec(entry, totalSec))}`;
   // ---------- Rejestr zadań (lista w panelu) ----------
   //  state.backlog[klucz] = { wi, title, typeId, type, estimateH, status: "new"|"active"|"closed" }
   //  Zadania dnia (day.tasks) łączą się z rejestrem po kluczu: ID Azure, a bez ID – tytuł.
@@ -328,9 +328,13 @@
     const day = ensureDay(today()), now = Date.now();
     if (isWorking(day)) closeOpen(day, now); else beginWorking(day, now);
     pushSegment(day, { kind: "task", taskId, start: now });
-    // rozpoczęcie pracy nad zadaniem przywraca je na listę (New / Closed → Active)
+    // rozpoczęcie pracy nad zadaniem przywraca je na listę (New / Closed → Active); jego User Story w stanie New też przechodzi na Active
     const started = findTask(day, taskId), entry = started && state.backlog[taskKey(started)];
-    if (entry) entry.status = "active";
+    if (entry) {
+      entry.status = "active";
+      const ps = entry.parentId && state.stories[entry.parentId]; // tylko New → Active; innych stanów historyjki nie ruszamy
+      if (ps && (ps.state || "").toLowerCase() === "new") ps.state = "Active";
+    }
     commit();
   }
   /** Zatrzymuje zadanie – czas leci dalej jako przerwa. */
@@ -738,11 +742,12 @@
       return `
           <li class="story-task ${base} ${running ? "running" : ""} ${e.status} ${e.estimateH && total > e.estimateH * H ? "over-est" : ""}" data-key="${esc(key)}"${e.estimateH && total > e.estimateH * H ? ' title="Przekroczona estymata"' : ""}>
             <div class="st-main">
-              <div class="st-title">${wiHtml}<span>${esc(taskTitle(e))}</span><span class="badge ${base}">${esc(type ? type.name : BASES[base])}</span><span class="state-label ${e.status}" title="Stan zadania">${TASK_STATES[e.status]}</span>${e.azureCompletedH ? `<span class="st-az ${azureMismatch(e, total) ? "az-diff" : ""}" title="Completed Work w Azure (godziny dziesiętnie, z ostatniego pobrania sprintu)${azureMismatch(e, total) ? " – różni się od czasu w aplikacji; wyślij task, żeby nadpisać" : ""}">Azure ${Number(e.azureCompletedH).toFixed(2)} h</span>` : ""}</div>
-              <div class="st-meta" ${storyDetails.has(key) ? "" : "hidden"}><span title="Estymata zadania (Original Estimate)">Estymata: <b>${e.estimateH ? f2(e.estimateH * H) : "—"}</b></span><span title="Czas dziś">Dziś: <b>${f2(dSec)}</b></span><span title="Czas łącznie ze wszystkich dni">Łącznie: <b>${f2(total)}</b></span><span title="Czas łączny w godzinach dziesiętnych – tak trafia do Azure (Completed Work, do 0,01 h)">Azure <b>${hoursOf(total).toFixed(2)}</b></span>${e.azureCompletedH != null ? `<span class="${azureMismatch(e, total) ? "az-diff" : ""}" title="Completed Work w Azure (z ostatniego odświeżenia sprintu)${azureMismatch(e, total) ? " – różni się od czasu w aplikacji; wyślij task, żeby nadpisać" : ""}">w Azure: <b>${Number(e.azureCompletedH).toFixed(2)}</b></span>` : ""}</div>
+              <div class="st-title">${wiHtml}<span>${esc(taskTitle(e))}</span></div>
+              <div class="st-tags"><span class="badge ${base}">${esc(type ? type.name : BASES[base])}</span><span class="state-label ${e.status}" title="Stan zadania">${TASK_STATES[e.status]}</span>${(e.assigned || S().azureUserName || S().azureUser) ? `<span class="st-assigned" title="Przypisany do zadania${e.assigned ? "" : " (nowy task – przy wysyłce zostanie przypisany do Ciebie)"}">${esc(e.assigned || S().azureUserName || S().azureUser)}</span>` : ""}</div>
+              <div class="st-meta" ${storyDetails.has(key) ? "" : "hidden"}><span title="Estymata zadania (Original Estimate)">Estymata: <b>${e.estimateH ? f2(e.estimateH * H) : "—"}</b></span><span title="Czas dziś">Dziś: <b>${f2(dSec)}</b></span><span title="Czas zanotowany w Azure (Completed Work) + lokalny jeszcze nie wysłany">Łącznie: <b>${f2(combinedSec(e, total))}</b></span></div>
             </div>
             <div class="st-actions">
-              <button type="button" class="btn entry-btn details ${storyDetails.has(key) ? "open" : ""}" data-act="details" aria-expanded="${storyDetails.has(key)}" title="${storyDetails.has(key) ? "Ukryj szczegóły (czas)" : "Pokaż szczegóły: estymata, czas dziś, łącznie, Azure"}" aria-label="Pokaż / ukryj szczegóły">${ICON.chevron}</button>
+              <button type="button" class="btn entry-btn details ${storyDetails.has(key) ? "open" : ""}" data-act="details" aria-expanded="${storyDetails.has(key)}" title="${storyDetails.has(key) ? "Ukryj szczegóły (czas)" : "Pokaż szczegóły: estymata, czas dziś, łącznie"}" aria-label="Pokaż / ukryj szczegóły">${ICON.chevron}</button>
               ${pending.has(key) ? `<button type="button" class="btn entry-btn sync" data-act="push" title="${esc(pendingTitle(pending.get(key)))}" aria-label="Wyślij ten task do Azure">${ICON.sync}</button>` : ""}
               <button type="button" class="btn entry-btn edit" data-act="edit" title="Edytuj zadanie (Task, tytuł, typ, estymata, User Story)" aria-label="Edytuj zadanie">${ICON.edit}</button>
               ${closeBtn}
@@ -760,9 +765,12 @@
       if (mineOnly && !isMine(s) && !rows.length) continue; // „Tylko moje”: historyjki przypisane do Ciebie albo z Twoimi taskami
       const shown = storyMatch(s) ? rows : rows.filter((r) => taskMatches(r.e, q));
       if (q && !storyMatch(s) && !shown.length) continue;
-      const url = workItemUrl(id), sumDay = rows.reduce((a, r) => a + r.daySec, 0), sumTotal = rows.reduce((a, r) => a + r.total, 0), np = pendOf(id), closed = closedStory(s);
-      // suma Completed Work z Azure: wszystkie taski historyjki (s.azH z pobrania sprintu); starsze dane bez azH – przynajmniej Twoje taski
-      const sumAz = Number(s.azH) || rows.reduce((a, r) => a + (Number(r.e.azureCompletedH) || 0), 0);
+      const url = workItemUrl(id), sumDay = rows.reduce((a, r) => a + r.daySec, 0), np = pendOf(id), closed = closedStory(s);
+      // „Łącznie” historyjki: Completed Work wszystkich tasków z Azure (s.azH, także cudze) + lokalny czas jeszcze nie wysłany;
+      // bez azH (starsze dane / historyjka spoza sprintu) – suma „Łącznie” jej tasków z listy
+      const azH = Number(s.azH) || 0;
+      const sumTotal = azH ? Math.round(azH * H) + rows.reduce((a, r) => a + (r.e.azureCompletedH != null ? Math.max(0, r.total - (r.e.sentSec ?? 0)) : r.total), 0)
+        : rows.reduce((a, r) => a + combinedSec(r.e, r.total), 0);
       // estymata historyjki: Story Points z Azure pokazywane 1:1 (21 → „21”, 13.5 → „13.5”), u nas czytane jak godziny – tylko do
       // porównania z czasem tasków (wyróżnienie przekroczenia) wartość jest brana jako godziny; bez SP – suma estymat tasków (h:mm)
       const estSec = s.sp != null ? s.sp * H : rows.reduce((a, r) => a + (r.e.estimateH || 0) * H, 0);
@@ -777,8 +785,7 @@
                 <span class="state-label ${closed ? "closed" : "active"}" title="Stan User Story w Azure">${esc(s.state || "—")}</span>
                 <span title="${esc(estTitle)}">Estymata: <b>${estShown}</b></span>
                 <span class="story-total" title="Czas tasków tej historyjki dziś">${ICON.clock}Dziś: <b>${f2(sumDay)}</b></span>
-                <span title="Czas tasków tej historyjki łącznie (także zamkniętych)">Łącznie: <b>${f2(sumTotal)}</b></span>
-                ${sumAz ? `<span class="st-az" title="Suma Completed Work wszystkich tasków tej historyjki w Azure – także cudzych (godziny dziesiętnie, z ostatniego pobrania sprintu)">Azure ${sumAz.toFixed(2)} h</span>` : ""}
+                <span title="Czas tasków tej historyjki łącznie: zanotowany w Azure (wszystkie taski, także cudze) + lokalny jeszcze nie wysłany">Łącznie: <b>${f2(sumTotal)}</b></span>
                 <span>${plural(rows.length, "task", "taski", "tasków")}</span>
                 ${s.assigned ? `<span title="Przypisana do">${esc(s.assigned)}</span>` : ""}
               </div>
@@ -920,7 +927,7 @@
     else if (task && isLastOfTask && !storyLocked) actions.push(taskState(task) === "closed"
       ? `<button class="btn entry-btn main reopen" data-act="reopen-task" title="Przywraca zadanie (stan Active) i od razu je wznawia – nowy wpis liczy dalej">Wróć</button>`
       : `<button class="btn entry-btn main resume" data-act="resume-task" title="Dodaje nowy wpis tego zadania i liczy dalej">${ICON.play}Wznów</button>`);
-    else if (!task) actions.push(`<button class="btn entry-btn main convert" data-act="convert" title="Ten czas był jednak pracą? Przypisz do tej przerwy zadanie – do całej albo od wybranej godziny">Przypisz zadanie</button>`);
+    else if (!task) actions.push(`<button class="btn entry-btn main convert" data-act="convert" title="Ten czas był jednak pracą? Przypisz do tej przerwy Task – do całej albo od wybranej godziny">Przypisz Task</button>`);
 
     return `
       <li class="entry ${type} ${running ? "running" : ""} ${overEst ? "over-est" : ""}" data-id="${s.id}" ${overEst ? 'title="Przekroczona estymata"' : ""}>
@@ -1509,7 +1516,7 @@
         <li class="backlog-item ${base} ${running ? "running" : ""} ${e.status}" data-key="${esc(key)}">
           <div class="backlog-title">${wiHtml}<span>${esc(taskTitle(e))}</span>${e.parentId ? `<small class="backlog-parent" title="User Story – rodzic w Azure">↳ ${esc(storyLabel(e.parentId))}</small>` : ""}</div>
           <div class="backlog-meta"><span class="badge ${base}">${esc(type ? type.name : BASES[base])}</span><span class="state-label ${e.status}" title="Stan zadania: New – jeszcze bez wpisów, Active – w pracy, Closed – zamknięte (ikona X tutaj albo na karcie dnia)">${TASK_STATES[e.status]}</span>
-            <span>${sec > 0 ? `łącznie ${fmtHM(sec)}` : "jeszcze bez czasu"}${e.estimateH ? ` / ${fmtHM(e.estimateH * H)}` : ""}${e.azureCompletedH ? ` · <span title="Completed Work w Azure (godziny dziesiętnie, z ostatniego pobrania sprintu)">w Azure ${Number(e.azureCompletedH).toFixed(2)}</span>` : ""}${last ? ` · ostatnio ${fmtDatePl(dateKey(new Date(last)))}` : ""}</span></div>
+            <span>${combinedSec(e, sec) > 0 ? `łącznie ${fmtHM(combinedSec(e, sec))}` : "jeszcze bez czasu"}${e.estimateH ? ` / ${fmtHM(e.estimateH * H)}` : ""}${last ? ` · ostatnio ${fmtDatePl(dateKey(new Date(last)))}` : ""}</span></div>
           <div class="backlog-actions">
             ${running ? `<button type="button" class="btn" disabled>trwa…</button>` : closedStoryOf(key) ? `<button type="button" class="btn" disabled title="User Story jest zamknięta – nie można wznowić zadania">Zamknięta US</button>` : e.status === "closed" ? `<button type="button" class="btn primary" data-act="resume" title="Przywraca zadanie (stan Active) i od razu je wznawia – nowa karta na dzisiejszej liście">${ICON.play}Wróć</button>` : `<button type="button" class="btn success" data-act="resume" title="Rozpoczyna liczenie czasu tego zadania (nowa karta na dzisiejszej liście)">${ICON.play}${sec > 0 ? "Wznów" : "Rozpocznij"}</button>`}
             <div class="backlog-icons">
@@ -2230,10 +2237,8 @@
     if (task) {
       $("e-wi").value = task.wi || ""; $("e-title").value = task.title || ""; $("e-type").value = typeIdFor(task); $("e-est").value = estimateToInput(task.estimateH);
       const stories = activeStories(), cur = task.parentId || "";
-      $("e-parent").innerHTML = `<option value="">— brak —</option>` + stories.map((s) => `<option value="${esc(s.id)}">${esc(storyLabel(s.id))}</option>`).join("") + (cur && !stories.some((s) => s.id === cur) ? `<option value="${esc(cur)}">${esc(storyLabel(cur))} (nieaktywna)</option>` : "");
-      $("e-parent").value = cur;
+      setEditParent(cur);
       $("e-parent-wrap").hidden = !stories.length && !cur; // bez historyjek i bez podpięcia nie ma czego zmieniać
-      syncTypeWithParent("e-type", "e-type-wrap", !!cur);
     }
     for (const id of ["e-start", "e-end"]) $(id).classList.remove("invalid");
     $("e-start").value = fmtClock(seg.start);
@@ -2280,7 +2285,45 @@
     inputs[0].focus(); inputs[0].select();
   }
   on("e-cancel", "click", () => $("edit-dialog").close());
-  on("e-parent", "change", () => syncTypeWithParent("e-type", "e-type-wrap", !!$("e-parent").value));
+  // pole „User Story (rodzic w Azure)”: wyszukiwarka po numerze albo tytule (jak w formularzu), nie sam wybór z listy; puste = bez historyjki
+  let editParentId = "", editStoryPop = null;
+  const closeEditStoryPop = () => { editStoryPop?.remove(); editStoryPop = null; };
+  function setEditParent(id) {
+    editParentId = id || "";
+    $("e-parent").value = editParentId ? storyLabel(editParentId) : "";
+    $("e-parent").classList.remove("invalid");
+    syncTypeWithParent("e-type", "e-type-wrap", !!editParentId);
+  }
+  const editStoryHits = (q) => { const s = q.trim().toLowerCase().replace(/^#/, ""); return activeStories()
+    .filter((st) => !s || String(st.id).includes(s) || (st.title || "").toLowerCase().includes(s))
+    .sort((a, b) => (a.title || "").localeCompare(b.title || "")).slice(0, 12); };
+  function showEditStoryPop() {
+    const hits = editStoryHits($("e-parent").value);
+    if (!editStoryPop) {
+      editStoryPop = document.createElement("div"); editStoryPop.className = "pop pick-pop story-pop"; editStoryPop.innerHTML = `<ul class="pick-list"></ul>`;
+      editStoryPop.addEventListener("mousedown", (e) => { e.preventDefault(); const b = e.target.closest("button[data-id]"); if (b) { setEditParent(b.dataset.id); closeEditStoryPop(); } });
+    }
+    editStoryPop.querySelector("ul").innerHTML = hits.length
+      ? hits.map((st, i) => `<li><button type="button" class="${i === 0 ? "first" : ""}" data-id="${esc(st.id)}"><span class="entry-wi">#${esc(st.id)}</span><span class="pick-title">${esc(st.title)}<small>${esc(st.state || "")}${st.sp != null ? ` · ${esc(st.sp)} SP` : ""}${st.assigned ? ` · ${esc(st.assigned)}` : ""}</small></span></button></li>`).join("")
+      : `<li class="muted small">${activeStories().length ? "Brak aktywnej User Story pasującej do wpisu." : "Brak aktywnych User Story – wybierz sprint w górnej belce (Iteration) albo pobierz z Azure."} Puste pole = bez historyjki.</li>`;
+    placePop(editStoryPop, $("e-parent"));
+  }
+  on("e-parent", "input", () => {
+    const v = $("e-parent").value.trim(), hit = v && activeStories().find((s) => s.id === v.replace(/^#/, ""));
+    if (hit) { setEditParent(hit.id); showEditStoryPop(); return; }
+    editParentId = ""; $("e-parent").classList.remove("invalid"); // czerwone dopiero po wyjściu z pola
+    syncTypeWithParent("e-type", "e-type-wrap", false);
+    showEditStoryPop();
+  });
+  on("e-parent", "click", showEditStoryPop);
+  on("e-parent", "keydown", (e) => {
+    if (e.key === "Escape" && editStoryPop) { e.preventDefault(); e.stopPropagation(); closeEditStoryPop(); }
+    else if (e.key === "Enter") { e.preventDefault(); const pick = editStoryHits($("e-parent").value)[0]; if (pick) setEditParent(pick.id); closeEditStoryPop(); }
+  });
+  on("e-parent", "blur", () => setTimeout(() => {
+    if (!editStoryPop?.contains(document.activeElement)) { closeEditStoryPop(); $("e-parent").classList.toggle("invalid", !!$("e-parent").value.trim() && !editParentId); }
+  }, 120));
+  document.addEventListener("mousedown", (e) => { if (editStoryPop && !e.target.closest(".story-pop, #e-parent")) closeEditStoryPop(); }, true);
   on("edit-form", "submit", (e) => {
     const day = editing && getDay(editing.dayKey), seg = day?.segments.find((s) => s.id === editing.segId);
     if (!seg) return;
@@ -2296,6 +2339,9 @@
     const task = seg.kind === "task" ? findTask(day, seg.taskId) : null;
     const wi = $("e-wi").value.trim(), title = $("e-title").value.trim();
     if (task && !wi && !title) { e.preventDefault(); alert("Podaj ID Azure lub tytuł zadania."); return; }
+    if (task && !$("e-parent-wrap").hidden && $("e-parent").value.trim() && !editParentId) {
+      e.preventDefault(); alert("Nie rozpoznaję wpisanej User Story – wybierz z podpowiedzi albo wyczyść pole (puste = bez historyjki)."); $("e-parent").focus(); return;
+    }
     // nowe godziny nie mogą nachodzić na inne wpisy: sąsiada przycinamy (za zgodą), wpisu leżącego w środku nie ruszamy
     const now = Date.now(), newEnd = end ?? now, trims = [];
     for (const o of day.segments) {
@@ -2309,7 +2355,7 @@
       trims.map((t) => `• ${segName(day, t.o)} → ${fmtClock(t.start ?? t.o.start)}–${t.end !== undefined ? fmtClock(t.end) : t.o.end === null ? "…" : fmtClock(t.o.end)}`).join("\n"))) { e.preventDefault(); return; }
     for (const t of trims) { if (t.end !== undefined) t.o.end = t.end; else t.o.start = t.start; }
     if (task) {
-      const oldKey = taskKey(task), parentId = $("e-parent-wrap").hidden ? task.parentId || "" : $("e-parent").value;
+      const oldKey = taskKey(task), parentId = $("e-parent-wrap").hidden ? task.parentId || "" : editParentId;
       Object.assign(task, { wi, title, ...pickedType("e-type"), estimateH: parseEstimate($("e-est").value) });
       // User Story idzie za zadaniem do wszystkich jego wpisów i do listy zadań (także odpięcie)
       for (const d of Object.values(state.days)) for (const t of d.tasks) if (t === task || taskKey(t) === oldKey) { if (parentId) t.parentId = parentId; else delete t.parentId; }
@@ -2645,7 +2691,7 @@
         const wi = String(t.id), title = (t.title || "").trim(), key = `wi:${wi}`;
         const oldKey = state.backlog[key] ? key : title && state.backlog[taskKey({ wi: "", title })] ? taskKey({ wi: "", title }) : "";
         const old = oldKey ? state.backlog[oldKey] : null;
-        const fields = { wi, title: title || old?.title || `Task #${wi}`, typeId: old?.typeId ?? defType.id, type: old?.type ?? defType.base, estimateH: old?.estimateH ?? (t.estimateH || null) };
+        const fields = { wi, title: title || old?.title || `Task #${wi}`, typeId: old?.typeId ?? defType.id, type: old?.type ?? defType.base, estimateH: old?.estimateH ?? (t.estimateH || null), assigned: t.assigned || old?.assigned || "" };
         for (const d of Object.values(state.days)) for (const x of d.tasks) if (taskKey(x) === (oldKey || key)) Object.assign(x, fields);
         if (oldKey && oldKey !== key) delete state.backlog[oldKey];
         const parentId = t.parentId ? String(t.parentId) : old?.parentId || "";
@@ -2842,7 +2888,7 @@
         const s = state.stories[storyId] || { id: storyId, title: `User Story #${storyId}` };
         // wiersz rodzica: tylko ID, typ i tytuł – pozostałe pola puste, więc historyjka się nie zmienia
         lines.push([storyId, s.kind || "User Story", s.title, "", ...blank(5), "", ...(anyEst ? ["", ""] : [])]);
-        for (const r of kids) lines.push(["", "Task", "", r.title, r.area || "", r.iteration || "", r.assigned || "", r.closed ? "Closed" : "", r.closed ? "Completed" : "", fmtAzure(r.total), ...estCells(r)]);
+        for (const r of kids) lines.push(["", "Task", "", r.title, r.area || "", r.iteration || "", r.assigned || "", r.closed ? "Closed" : "", r.closed ? "Completed" : "", fmtAzure(r.total), ...(anyEst ? (r.est > 0 ? [fmtAzure(r.est), ""] : ["", ""]) : [])]); // nowy task: Remaining Work zostaje puste
       }
       const csv = lines.map((l) => l.map(quote).join(",")).join(CRLF) + CRLF;
       downloadFile(`azure-boards-import-${tag}.csv`, "\uFEFF" + csv, "text/csv;charset=utf-8");
