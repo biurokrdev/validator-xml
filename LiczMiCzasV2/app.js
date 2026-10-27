@@ -162,8 +162,6 @@
   const azureH = (sec) => (Math.round(sec / 36) / 100).toFixed(2); // sekundy → godziny dziesiętnie „0.07” (jednostka Azure, do 0,01 h)
   const entryDetails = new Set(); // id wpisów z rozwiniętymi szczegółami (estymata / dziś / łącznie / Azure) na osi czasu
   // karta zadania: estymata, czas dziś, łącznie ze wszystkich dni i ten sam czas łączny w godzinach dziesiętnych (tak trafia do Azure jako Completed Work)
-  /** Completed Work zapamiętany z Azure przy odświeżeniu sprintu różni się od czasu lokalnego (do 0,01 h)? → "4.00" albo null. */
-  const azureMismatch = (entry, totalSec) => (entry && entry.azureCompletedH != null && Number(entry.azureCompletedH).toFixed(2) !== azureH(totalSec) ? Number(entry.azureCompletedH).toFixed(2) : null);
   /** „Łącznie” taska: czas zanotowany w Azure (Completed Work z ostatniego pobrania) + lokalny jeszcze nie wysłany (ponad ostatnio wysłany); bez danych z Azure – czas lokalny. */
   const combinedSec = (entry, totalSec) => { const az = entry?.azureCompletedH; if (az == null || isNaN(Number(az))) return totalSec; return Math.round(Number(az) * H) + Math.max(0, totalSec - (entry.sentSec ?? 0)); };
   const taskInfo = (daySec, totalSec, estSec, entry = null) =>
@@ -2701,8 +2699,7 @@
       }
       S().sprintSyncedAt = Date.now();
       const sp = sprintList().find((x) => x.path === sprintPath);
-      const diff = tasks.filter((t) => { const k = `wi:${t.id}`, sec = keyUsage(k, Date.now()).sec; return sec > 0 && azureMismatch(state.backlog[k], sec); }).length;
-      sprintStatus(`${sp ? sp.name : sprintPath}: ${plural(stories.length, "User Story", "User Story", "User Story")}, ${plural(tasks.length, "Twój task", "Twoje taski", "Twoich tasków")}${added ? ` (+${added} na liście)` : ""}${diff ? ` · ${plural(diff, "task ma", "taski mają", "tasków ma")} inny czas w Azure` : ""}`, diff ? "error" : "");
+      sprintStatus(`${sp ? sp.name : sprintPath}: ${plural(stories.length, "User Story", "User Story", "User Story")}, ${plural(tasks.length, "Twój task", "Twoje taski", "Twoich tasków")}${added ? ` (+${added} na liście)` : ""}`);
       commit();
     } catch (err) { sprintStatus(err.message || String(err), "error"); }
     finally { sprintBusy = false; $("sprint-refresh").disabled = false; }
@@ -2740,7 +2737,11 @@
     const rows = [...byWi.values()].sort((a, b) => a.wi.localeCompare(b.wi, undefined, { numeric: true }));
     // nowe taski (bez numeru) pod historyjką – te same wiersze, tylko z pustym ID: Azure je utworzy
     const fresh = newAzureTasks().map(({ key, e }) => { const story = state.stories[e.parentId] || {}; return { key, wi: "", title: e.title, est: (e.estimateH || 0) * H, total: keyUsage(key, now).sec, inRange: keyUsage(key, now).sec, parent: e.parentId, assigned: S().azureUser || story.assigned || "", closed: e.status === "closed", area: story.area || "", iteration: story.iteration || "" }; });
-    for (const r of rows) r.parent = state.backlog[`wi:${r.wi}`]?.parentId || "";
+    for (const r of rows) {
+      const e = state.backlog[`wi:${r.wi}`];
+      r.parent = e?.parentId || "";
+      r.comb = combinedSec(e, r.total); // Completed Work do wysłania = czas zanotowany w Azure + lokalny jeszcze nie wysłany (jak „Łącznie” na kartach)
+    }
     const keep = (key) => !filter || filter(key);
     return { rows: rows.filter((r) => keep(`wi:${r.wi}`)), fresh: fresh.filter((r) => keep(r.key)), useTotal, withTitle, now };
   }
@@ -2749,7 +2750,8 @@
   function azurePending(now = Date.now()) {
     const out = new Map();
     for (const { key } of newAzureTasks()) out.set(key, "new");
-    for (const [key, e] of Object.entries(state.backlog)) { if (!e.wi || entryBase(e) !== "praca") continue; const sec = keyUsage(key, now).sec; if (sec > 0 && (sec !== (e.sentSec || 0) || azureMismatch(e, sec))) out.set(key, "time"); }
+    // niezsynchronizowany = lokalny czas inny niż ostatnio wysłany; sam czas w Azure (np. dopisany w Boards) nie wymaga wysyłki – wysyłka i tak go sumuje
+    for (const [key, e] of Object.entries(state.backlog)) { if (!e.wi || entryBase(e) !== "praca") continue; const sec = keyUsage(key, now).sec; if (sec > 0 && sec !== (e.sentSec || 0)) out.set(key, "time"); }
     return out;
   }
   const pendingTitle = (kind) => (kind === "new" ? "Nowy task – nie ma go jeszcze w Azure. Wyślij: powstanie pod swoją User Story (z czasem i estymatą)"
@@ -2782,7 +2784,8 @@
         } catch (err) { errors.push(`„${r.title}”: ${err.message || err}`); }
       }
       for (const r of rows) {
-        const local = useTotal ? r.total : r.inRange, completed = r.sendSec ?? local; // sendSec: czas poprawiony w oknie przeglądu
+        // Completed Work = suma „Łącznie” (Azure + lokalny niewysłany); opcja „tylko czas z zakresu” – sam przyrost, jak dotąd
+        const local = useTotal ? r.total : r.inRange, completed = r.sendSec ?? (useTotal ? r.comb ?? local : local); // sendSec: czas poprawiony w oknie przeglądu
         try {
           await Azure.setWork(cfg, r.wi, { completedH: hoursOf(completed), estimateH: r.est > 0 ? r.est / H : 0, title: (withTitle || r.titleChanged) && r.title ? r.title : "" });
           const e = state.backlog[`wi:${r.wi}`];
@@ -2800,7 +2803,7 @@
    * (sendSec, title, titleChanged) po „Wyślij” albo null po „Anuluj” / Esc. Poprawki nie zmieniają wpisów w aplikacji.
    */
   function reviewPush({ rows, fresh, useTotal, withTitle, now }, label) {
-    const items = [...fresh.map((r) => ({ kind: "fresh", r, sec: r.total })), ...rows.map((r) => ({ kind: "row", r, sec: useTotal ? r.total : r.inRange }))];
+    const items = [...fresh.map((r) => ({ kind: "fresh", r, sec: r.total })), ...rows.map((r) => ({ kind: "row", r, sec: useTotal ? r.comb ?? r.total : r.inRange }))];
     setText("push-info", `${label} · ${plural(items.length, "task", "taski", "tasków")}`);
     $("push-table").innerHTML = `<div class="push-row head"><span>Task</span><span>Tytuł</span><span>Estymata</span><span>Czas (h:mm)</span><span>Azure</span></div>` + items.map((it, i) => `
       <div class="push-row" data-i="${i}">
@@ -2870,7 +2873,7 @@
     const all = [...rows, ...fresh], anyEst = all.some((r) => r.est > 0), title = withTitle || fresh.length > 0;
     const CRLF = String.fromCharCode(13, 10), DQ = String.fromCharCode(34);
     const quote = (v) => (typeof v === "string" && v !== "" && !/^[0-9.]+$/.test(v) ? DQ + v.split(DQ).join(DQ + DQ) + DQ : String(v)); // tekst w cudzysłowie (przecinki, cudzysłowy w tytule)
-    const estCells = (r) => (anyEst ? (r.est > 0 ? [fmtAzure(r.est), fmtAzure(Math.max(0, r.est - r.total))] : ["", ""]) : []);
+    const estCells = (r) => (anyEst ? (r.est > 0 ? [fmtAzure(r.est), fmtAzure(Math.max(0, r.est - (r.comb ?? r.total)))] : ["", ""]) : []);
     if (fresh.length) {
       /*
        * Import Azure Boards nie przyjmuje pustej komórki w kolumnie „Parent” („Parent link cannot be empty”), a istniejące taski
@@ -2881,14 +2884,14 @@
       // „Reason” jest wymagany przy przejściu w stan Closed (Agile: domyślny powód zamknięcia taska = „Completed”)
       const header = ["ID", "Work Item Type", "Title 1", "Title 2", "Area Path", "Iteration Path", "Assigned To", "State", "Reason", "Completed Work", ...(anyEst ? ["Original Estimate", "Remaining Work"] : [])];
       const blank = (n) => Array(n).fill("");
-      const lines = [header, ...rows.map((r) => [r.wi, "Task", r.title || `Zadanie #${r.wi}`, "", "", "", "", "", "", fmtAzure(useTotal ? r.total : r.inRange), ...estCells(r)])];
+      const lines = [header, ...rows.map((r) => [r.wi, "Task", r.title || `Zadanie #${r.wi}`, "", "", "", "", "", "", fmtAzure(useTotal ? r.comb ?? r.total : r.inRange), ...estCells(r)])];
       const groups = new Map();
       for (const r of fresh) { if (!groups.has(r.parent)) groups.set(r.parent, []); groups.get(r.parent).push(r); }
       for (const [storyId, kids] of groups) {
         const s = state.stories[storyId] || { id: storyId, title: `User Story #${storyId}` };
         // wiersz rodzica: tylko ID, typ i tytuł – pozostałe pola puste, więc historyjka się nie zmienia
         lines.push([storyId, s.kind || "User Story", s.title, "", ...blank(5), "", ...(anyEst ? ["", ""] : [])]);
-        for (const r of kids) lines.push(["", "Task", "", r.title, r.area || "", r.iteration || "", r.assigned || "", r.closed ? "Closed" : "", r.closed ? "Completed" : "", fmtAzure(r.total), ...(anyEst ? (r.est > 0 ? [fmtAzure(r.est), ""] : ["", ""]) : [])]); // nowy task: Remaining Work zostaje puste
+        for (const r of kids) lines.push(["", "Task", "", r.title, r.area || "", r.iteration || "", r.assigned || "", r.closed ? "Closed" : "", r.closed ? "Completed" : "", fmtAzure(r.total), ...estCells(r)]);
       }
       const csv = lines.map((l) => l.map(quote).join(",")).join(CRLF) + CRLF;
       downloadFile(`azure-boards-import-${tag}.csv`, "\uFEFF" + csv, "text/csv;charset=utf-8");
@@ -2900,7 +2903,7 @@
       ...(withAssigned ? ["Assigned To"] : []), ...(withState ? ["State", "Reason"] : []),
       "Completed Work", ...(anyEst ? ["Original Estimate", "Remaining Work"] : [])];
     const lines = [header, ...all.map((r) => {
-      const completed = r.wi ? (useTotal ? r.total : r.inRange) : r.total;
+      const completed = r.wi ? (useTotal ? r.comb ?? r.total : r.inRange) : r.total;
       return [r.wi, "Task", ...(title ? [r.title || `Zadanie #${r.wi}`] : []), ...(withParent ? [r.parent || ""] : []), ...(withArea ? [r.area || ""] : []), ...(withIter ? [r.iteration || ""] : []),
         ...(withAssigned ? [r.wi ? "" : r.assigned || ""] : []), ...(withState ? (!r.wi && r.closed ? ["Closed", "Completed"] : ["", ""]) : []),
         fmtAzure(completed), ...estCells(r)];

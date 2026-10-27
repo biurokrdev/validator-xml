@@ -47,16 +47,17 @@ zalogowanym do Azure DevOps w tym samym profilu Chrome; gdy sesja wygaśnie, poj
   (albo „nowy” i historyjką), edytowalnym tytułem, czasem Completed Work (h:mm, obok podgląd w godzinach dziesiętnych) i estymatą
   (puste = bez Original Estimate / Remaining Work);
   dopiero **Wyślij** wysyła, „Anuluj” / Esc przerywa. Poprawki dotyczą tylko tej wysyłki – wpisy w aplikacji zostają, a task liczy się
-  za zsynchronizowany względem czasu lokalnego. Wysyłka bierze czas ze wszystkich dni (Completed Work = suma) i pokazuje wynik jako powiadomienie
+  za zsynchronizowany względem czasu lokalnego. Wysyłka ustawia Completed Work na „Łącznie” (czas zanotowany w Azure + lokalny
+  ze wszystkich dni jeszcze nie wysłany) i pokazuje wynik jako powiadomienie
   u dołu strony; błędy per task – osobne powiadomienie (czerwone). Trwający task jest zawsze niezsynchronizowany (jego czas rośnie). Przy odświeżeniu sprintu wtyczka zapamiętuje też
   **Completed Work z Azure** każdego Twojego taska i wlicza go do pola **Łącznie** taska (czas zanotowany w Azure + lokalny
-  jeszcze nie wysłany – jedna wartość zamiast kilku pól czasu). Gdy czas z Azure różni się od
-  lokalnego (ktoś poprawił task w Boards, wysyłka poszła z innej maszyny), task
-  liczy się jako niezsynchronizowany (ikona, samolocik), a dymek po odświeżeniu mówi, ile tasków ma inny czas; wysyłka nadpisuje
-  wartość w Azure czasem lokalnym. Do Azure trafiają **tylko taski kategorii praca** –
+  jeszcze nie wysłany – jedna wartość zamiast kilku pól czasu). Wysyłka zapisuje w Completed Work właśnie to **Łącznie** – czas
+  dopisany w Boards (np. z innej maszyny) nie ginie, tylko sumuje się z lokalnym; sam inny czas w Azure nie czyni taska
+  niezsynchronizowanym (niezsynchronizowany = lokalny czas inny niż ostatnio wysłany). Do Azure trafiają **tylko taski kategorii praca** –
   wpisy typu scrum, przerwa i inne nie są wysyłane (ani do pliku CSV), nie liczą się jako niezsynchronizowane i nie dostają ikony.
 - **Okno „Eksport” → blok Azure → „Wyślij do Azure”:** robi przez REST dokładnie to, co zrobiłby import pliku CSV z tego okna
-  (ten sam zakres i te same opcje): istniejącym taskom ustawia `Completed Work` (suma ze wszystkich dni albo czas z zakresu), przy
+  (ten sam zakres i te same opcje): istniejącym taskom ustawia `Completed Work` („Łącznie”: czas z Azure + lokalny jeszcze nie
+  wysłany, albo sam czas z zakresu), przy
   estymacie także `Original Estimate` i `Remaining Work` (zabezpieczenie `test /rev` odrzuca zapis, gdy task zmienił się
   w międzyczasie), a nowe taski pod User Story tworzy w Azure (tytuł, przypisanie do Ciebie, obszar i iteracja historyjki, estymata,
   Completed Work, link do rodzica; zamknięte w aplikacji dostają stan Closed / Done). Utworzony task od razu dostaje numer w aplikacji –
@@ -444,8 +445,9 @@ ma estymatę – także `Original Estimate` i `Remaining Work` (= estymata − c
 kolumny. Zakres eksportu decyduje, **które** zadania trafią do pliku (te, nad którymi pracowałeś w zakresie).
 
 Dwie opcje w oknie:
-- **Completed Work = czas ze wszystkich dni** (domyślnie) – Azure *zastępuje* wartość pola, nie dodaje, więc do pola trafia
-  suma ze wszystkich dni, także spoza zakresu. Odznaczone: tylko czas z zakresu (gdy wolisz dopisywać przyrosty ręcznie).
+- **Completed Work = „Łącznie”** (domyślnie) – Azure *zastępuje* wartość pola, nie dodaje, więc do pola trafia suma: czas już
+  zanotowany w Azure + lokalny jeszcze nie wysłany (ze wszystkich dni, także spoza zakresu) – czas dopisany w Boards nie ginie.
+  Odznaczone: tylko czas z zakresu (gdy wolisz dopisywać przyrosty ręcznie).
 - **Dołącz kolumnę Title** (domyślnie) – Azure nadpisze tytuł zadania tym z aplikacji; odznacz, jeśli wpisujesz skrócone tytuły.
 
 Import w Azure najpierw pokazuje wiersze do przejrzenia i dopiero „Save items” je zapisuje – tam widać, co się zmieni.

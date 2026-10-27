@@ -138,9 +138,9 @@ const Azure = (() => {
   }
 
   /**
-   * Nowy Task pod User Story: tytuł, przypisanie, obszar i iteracja historyjki, estymata (tylko Original Estimate – Remaining
-   * Work zostaje puste), Completed Work i link rodzic → dziecko (Hierarchy-Reverse). Task zamknięty w aplikacji dostaje potem
-   * stan Closed (Agile) / Done (Scrum).
+   * Nowy Task pod User Story: tytuł, przypisanie, obszar i iteracja historyjki, estymata (Original + Remaining – proces wymaga
+   * wypełnionego Remaining Work), Completed Work i link rodzic → dziecko (Hierarchy-Reverse). Task zamknięty w aplikacji dostaje
+   * potem stan Closed (Agile) / Done (Scrum).
    */
   async function createTask(cfg, story, { title, assignee, estimateH, completedH, closed }) {
     const project = story.project || cfg.project;
@@ -151,7 +151,7 @@ const Azure = (() => {
       ...(assignee ? [{ op: "add", path: `/fields/${F.assigned}`, value: assignee }] : []),
       ...(story.area ? [{ op: "add", path: `/fields/${F.area}`, value: story.area }] : []),
       ...(story.iteration ? [{ op: "add", path: `/fields/${F.iteration}`, value: story.iteration }] : []),
-      ...(est ? [{ op: "add", path: `/fields/${F.est}`, value: round2(est) }] : []), // bez Remaining Work – przy nowym tasku zostaje puste
+      ...(est ? [{ op: "add", path: `/fields/${F.est}`, value: round2(est) }, { op: "add", path: `/fields/${F.remaining}`, value: round2(Math.max(0, est - done)) }] : []),
       ...(done ? [{ op: "add", path: `/fields/${F.completed}`, value: round2(done) }] : []),
       { op: "add", path: "/relations/-", value: { rel: "System.LinkTypes.Hierarchy-Reverse", url: `${cfg.base}/_apis/wit/workItems/${story.id}` } },
     ];

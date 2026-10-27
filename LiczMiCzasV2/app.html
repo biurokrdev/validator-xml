@@ -464,7 +464,7 @@
           <div class="settings-row-text">
             <b>Azure Boards (CSV) – do <i>Boards → Queries → Import work items</i></b>
             <span class="muted small"><b>Aktualizacja czasu:</b> zadania z numerem Task (Azure), jako Task – kolumny ID, Work Item Type, Title, Completed Work (godziny dziesiętnie), a przy estymacie także Original Estimate i Remaining Work. Zakres decyduje, które zadania trafią do pliku.</span>
-            <label class="azure-opt"><input type="checkbox" id="azure-total" checked /> Completed Work = czas ze wszystkich dni (Azure trzyma sumę, nie przyrost); odznacz, aby wpisać tylko czas z zakresu</label>
+            <label class="azure-opt"><input type="checkbox" id="azure-total" checked /> Completed Work = „Łącznie” (czas zanotowany w Azure + lokalny jeszcze nie wysłany); odznacz, aby wpisać tylko czas z zakresu</label>
             <label class="azure-opt"><input type="checkbox" id="azure-title" checked /> dołącz kolumnę Title (Azure nadpisze nią tytuł zadania – odznacz, jeśli tytuły w aplikacji są skrócone)</label>
             <span class="muted small azure-new" id="export-newtasks-info" hidden><b>W tym samym pliku:</b> <span id="export-newtasks-count"></span> pod User Story bez numeru – wiersze z pustym ID (Azure je utworzy), z kolumnami Parent (numer historyjki) oraz Area / Iteration Path z historyjki; kolumna Title jest wtedy zawsze w pliku. Po imporcie wyeksportuj taski z Azure i wczytaj tutaj, żeby dostały numery.</span>
           </div>
