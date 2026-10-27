@@ -1,3 +1,4 @@
+
 @Injectable()
 export class XsrfInterceptor implements HttpInterceptor {
   intercept(req: HttpRequest<unknown>, next: HttpHandler) {
@@ -10,3 +11,6 @@ export class XsrfInterceptor implements HttpInterceptor {
     }));
   }
 }
+
+
+{ provide: HTTP_INTERCEPTORS, useClass: XsrfInterceptor, multi: true },
