@@ -750,6 +750,7 @@
             </div>
             <div class="st-actions">
               <button type="button" class="btn entry-btn details ${storyDetails.has(key) ? "open" : ""}" data-act="details" aria-expanded="${storyDetails.has(key)}" title="${storyDetails.has(key) ? "Ukryj szczegóły (czas)" : "Pokaż szczegóły: estymata, czas dziś, łącznie"}" aria-label="Pokaż / ukryj szczegóły">${ICON.chevron}</button>
+              ${e.skipAzure ? `<button type="button" class="btn entry-btn skip-az" data-act="unskip" title="Task pominięty w wysyłkach do Azure (usunięty w oknie wysyłki) – kliknij, żeby wrócił na listę wysyłki" aria-label="Przywróć task do wysyłki do Azure">${ICON.box}</button>` : ""}
               ${pending.has(key) ? `<button type="button" class="btn entry-btn sync" data-act="push" title="${esc(pendingTitle(pending.get(key)))}" aria-label="Wyślij ten task do Azure">${ICON.sync}</button>` : ""}
               <button type="button" class="btn entry-btn edit" data-act="edit" title="Edytuj zadanie (Task, tytuł, typ, estymata, User Story)" aria-label="Edytuj zadanie">${ICON.edit}</button>
               ${closeBtn}
@@ -877,6 +878,7 @@
     }
     else if (act === "edit") openBacklogEdit(key);
     else if (act === "push") pushNow((k) => k === key, `task „${taskTitle(entry)}”`);
+    else if (act === "unskip") { delete entry.skipAzure; commit(); toast(`Task „${taskTitle(entry)}” wraca na listę wysyłki do Azure.`, "ok"); }
   });
   /** Pole komentarza ma tyle wysokości, ile zajmuje tekst (długi komentarz zawija się zamiast chować za krawędzią). */
   function fitComment(el) { el.style.height = "auto"; el.style.height = `${Math.max(26, el.scrollHeight + 2)}px`; }
@@ -894,6 +896,8 @@
     search: svgIcon("M8.5 3a5.5 5.5 0 0 1 4.38 8.82l4.15 4.15a.75.75 0 0 1-1.06 1.06l-4.15-4.15A5.5 5.5 0 1 1 8.5 3zm0 1.5a4 4 0 1 0 0 8 4 4 0 0 0 0-8z"),
     play: svgIcon("M6.5 3.7a1 1 0 0 1 1.52-.85l9.1 5.8a1.6 1.6 0 0 1 0 2.7l-9.1 5.8a1 1 0 0 1-1.52-.85V3.7z"),
     close: svgIcon("M4.47 4.47a.75.75 0 0 1 1.06 0L10 8.94l4.47-4.47a.75.75 0 1 1 1.06 1.06L11.06 10l4.47 4.47a.75.75 0 1 1-1.06 1.06L10 11.06l-4.47 4.47a.75.75 0 0 1-1.06-1.06L8.94 10 4.47 5.53a.75.75 0 0 1 0-1.06z"),
+    // paczka z plusem: przywrócenie taska na listę wysyłki do Azure
+    box: svgIcon("M8.3 5.24l5.62 2.62L8.3 10.48 2.68 7.86 8.3 5.24zM2.45 8.98l5.27 2.46v5.93l-5.27-2.46V8.98zm11.7 0v5.93l-5.26 2.46v-5.93l5.26-2.46zM15.5 1.4a.8.8 0 0 1 .8.8v1.9h1.9a.8.8 0 0 1 0 1.6h-1.9v1.9a.8.8 0 0 1-1.6 0V5.7h-1.9a.8.8 0 0 1 0-1.6h1.9V2.2a.8.8 0 0 1 .8-.8z"),
   };
 
 
@@ -920,6 +924,7 @@
     // X „zamknij” (jak „Wznów”) tylko na ostatnim wpisie danego zadania w dniu – na lewym skraju, przed koszem
     const storyLocked = !!task && !!closedStoryOf(taskKey(task)); // zamknięta User Story: bez X i bez Wznów / Wróć (zostaje edycja – tam można przepiąć historyjkę)
     if (task && isLastOfTask && taskState(task) !== "closed" && !storyLocked) actions.push(`<button class="btn entry-btn close" data-act="close-task" title="Zamknij zadanie (stan Closed w liście zadań)${running ? " – zatrzymuje je i zaczyna przerwę; czas leci dalej, dopóki nie rozpoczniesz nowego zadania" : ""}" aria-label="Zamknij zadanie">${ICON.close}</button>`);
+    if (task && isLastOfTask && state.backlog[taskKey(task)]?.skipAzure) actions.push(`<button class="btn entry-btn skip-az" data-act="unskip-task" title="Task pominięty w wysyłkach do Azure (usunięty w oknie wysyłki) – kliknij, żeby wrócił na listę wysyłki" aria-label="Przywróć task do wysyłki do Azure">${ICON.box}</button>`);
     { // edycja i kosz na każdym wpisie (także starszych wpisach tego samego zadania); X i Wznów / Wróć tylko na ostatnim
       if (task) actions.push(`<button class="btn entry-btn details ${entryDetails.has(s.id) ? "open" : ""}" data-act="details" aria-expanded="${entryDetails.has(s.id)}" title="${entryDetails.has(s.id) ? "Ukryj szczegóły (czas)" : "Pokaż szczegóły: estymata, czas dziś, łącznie, Azure"}" aria-label="Pokaż / ukryj szczegóły">${ICON.chevron}</button>`);
       if (!running) actions.push(`<button class="btn entry-btn delete" data-act="delete" title="Usuń wpis" aria-label="Usuń wpis">${ICON.trash}</button>`);
@@ -1522,6 +1527,7 @@
           <div class="backlog-actions">
             ${running ? `<button type="button" class="btn" disabled>trwa…</button>` : closedStoryOf(key) ? `<button type="button" class="btn" disabled title="User Story jest zamknięta – nie można wznowić zadania">Zamknięta US</button>` : e.status === "closed" ? `<button type="button" class="btn primary" data-act="resume" title="Przywraca zadanie (stan Active) i od razu je wznawia – nowa karta na dzisiejszej liście">${ICON.play}Wróć</button>` : `<button type="button" class="btn success" data-act="resume" title="Rozpoczyna liczenie czasu tego zadania (nowa karta na dzisiejszej liście)">${ICON.play}${sec > 0 ? "Wznów" : "Rozpocznij"}</button>`}
             <div class="backlog-icons">
+              ${e.skipAzure ? `<button type="button" class="btn entry-btn skip-az" data-act="unskip" title="Task pominięty w wysyłkach do Azure (usunięty w oknie wysyłki) – kliknij, żeby wrócił na listę wysyłki" aria-label="Przywróć task do wysyłki do Azure">${ICON.box}</button>` : ""}
               ${pending.has(key) ? `<button type="button" class="btn entry-btn sync" data-act="push" title="${esc(pendingTitle(pending.get(key)))}" aria-label="Wyślij ten task do Azure">${ICON.sync}</button>` : ""}
               ${e.status === "closed" || closedStoryOf(key) ? "" : `<button type="button" class="btn entry-btn close" data-act="close" title="Zamknij zadanie (stan Closed – znika z listy, „pokaż też zamknięte” je przywraca)${running ? "; trwające jest najpierw zatrzymywane – zaczyna się przerwa" : ""}" aria-label="Zamknij zadanie">${ICON.close}</button>`}
               <button type="button" class="btn entry-btn edit" data-act="edit" title="Edytuj zadanie (Task, tytuł, typ, estymata)" aria-label="Edytuj zadanie">${ICON.edit}</button>
@@ -1577,6 +1583,7 @@
     }
     else if (btn.dataset.act === "edit") openBacklogEdit(key);
     else if (btn.dataset.act === "push") pushNow((k) => k === key, `task „${taskTitle(state.backlog[key])}”`);
+    else if (btn.dataset.act === "unskip") { delete state.backlog[key].skipAzure; commit(); toast(`Task „${taskTitle(state.backlog[key])}” wraca na listę wysyłki do Azure.`, "ok"); }
     else if (btn.dataset.act === "remove" && !keyUsage(key, Date.now()).entries && confirm(`Usunąć z listy zadanie „${taskTitle(state.backlog[key])}”?`)) { delete state.backlog[key]; commit(); }
   });
   const AZURE_STATE = { new: "new", "to do": "new", proposed: "new", active: "active", "in progress": "active", doing: "active", committed: "active", resolved: "active", closed: "closed", done: "closed", removed: "closed" };
@@ -1850,6 +1857,10 @@
     else if (act === "close-task") closeTask(day, seg);
     else if (act === "reopen-task" || act === "resume-task") resumeFromList(day, seg); // „Wróć” = Active + nowy wpis zadania, jak „Wznów”
     else if (act === "edit") openEdit(listDate, seg.id);
+    else if (act === "unskip-task") {
+      const task = seg.kind === "task" ? findTask(day, seg.taskId) : null, entry = task && state.backlog[taskKey(task)];
+      if (entry) { delete entry.skipAzure; commit(); toast(`Task „${taskTitle(entry)}” wraca na listę wysyłki do Azure.`, "ok"); }
+    }
     else if (act === "convert") openConvert(seg.id);
     else if (act === "delete") {
       const task = seg.kind === "task" ? findTask(day, seg.taskId) : null;
@@ -2476,15 +2487,22 @@
     const parsed = JSON.parse(await (await handle.getFile()).text());
     if (!parsed.days || typeof parsed.days !== "object") throw new Error("to nie jest plik danych LiczMiCzas");
     if (ask && !confirm(`Wczytać dane z pliku „${handle.name}”? Bieżące dane w aplikacji zostaną zastąpione.`)) return false;
-    if (await handle.queryPermission({ mode: "readwrite" }) !== "granted" && await handle.requestPermission({ mode: "readwrite" }) !== "granted") throw new Error("brak zgody na zapis do pliku");
+    // Zgoda na zapis: Chrome potrafi jej odmówić bez pytania (gest użytkownika „zużyty” przez okno wyboru pliku i confirm).
+    // Wczytanie nie może na tym polec – dane i tak czytamy, a auto-zapis poczeka wtedy na „Wznów (zezwól)” / „Zezwól”.
+    let granted = false;
+    try {
+      granted = (await handle.queryPermission({ mode: "readwrite" })) === "granted"
+        || (await handle.requestPermission({ mode: "readwrite" })) === "granted";
+    } catch { /* brak gestu – zgoda przy następnym kliknięciu */ }
     state = normalize(parsed);
     closeStaleDays();
     renderSettings();
-    fsHandle = handle; fsState = "ok";
+    fsHandle = handle; fsState = granted ? "ok" : "prompt";
     await fsStore("readwrite", (s) => s.put(handle, FS_KEY));
     commit();
     renderAutosave();
-    toast(`Wczytano dane z „${handle.name}” – plik jest teraz nadpisywany automatycznie.`, "ok");
+    toast(granted ? `Wczytano dane z „${handle.name}” – plik jest teraz nadpisywany automatycznie.`
+      : `Wczytano dane z „${handle.name}”. Chrome nie pozwolił jeszcze na zapis – kliknij „Wznów (zezwól)” w Ustawieniach, żeby włączyć auto-zapis.`, granted ? "ok" : "");
     return true;
   }
   /** „Wczytaj istniejący…”: wybór pliku z danymi – wczytuje i włącza na nim auto-zapis. */
@@ -2501,15 +2519,18 @@
         if (await fsHandle.requestPermission({ mode: "readwrite" }) === "granted") { await writeAutosave(); renderAutosave(); return true; }
       }
       const picked = await showSaveFilePicker({ suggestedName: "liczmiczas-dane.json", types: FS_TYPES });
-      // wskazany plik już zawiera dane LiczMiCzas? – nie nadpisuj po cichu, zaproponuj wczytanie
+      // wskazany plik już zawiera dane LiczMiCzas? – „Utwórz nowy” NIGDY go nie nadpisuje: proponuje wczytanie, Anuluj zostawia plik w spokoju
       try {
         const f = await picked.getFile();
         if (f.size > 0) {
           let parsed = null;
           try { parsed = JSON.parse(await f.text()); } catch { /* nie-JSON – traktujemy jak pusty */ }
-          if (parsed?.days && typeof parsed.days === "object"
-            && confirm(`Plik „${picked.name}” już zawiera dane LiczMiCzas. Wczytać je do aplikacji (zastąpią bieżące)?\n\n„Anuluj” nadpisze plik bieżącymi danymi aplikacji.`))
-            return await adoptAutosaveFile(picked, { ask: false });
+          if (parsed?.days && typeof parsed.days === "object") {
+            if (confirm(`Plik „${picked.name}” już zawiera dane LiczMiCzas. Wczytać je do aplikacji (zastąpią bieżące)?\n\n„Anuluj” nic nie zmienia – plik zostaje nietknięty. Żeby zacząć od zera, utwórz plik pod nową nazwą.`))
+              return await adoptAutosaveFile(picked, { ask: false });
+            renderAutosave();
+            return false;
+          }
         }
       } catch { /* nie udało się podejrzeć zawartości – zapisujemy bieżące dane */ }
       fsHandle = picked; fsState = "ok";
@@ -2542,7 +2563,6 @@
         ? `Auto-zapis do pliku „${fsHandle.name}” czeka na zgodę po restarcie przeglądarki. Kliknij „Zezwól”, żeby dane dalej zapisywały się na dysk (w dymku Chrome możesz zaznaczyć „Zezwalaj przy każdej wizycie”).`
         : "Dane aplikacji żyją w przeglądarce i giną przy czyszczeniu jej danych. Utwórz plik JSON auto-zapisu albo wczytaj istniejący (np. po czyszczeniu danych – jego zawartość zastąpi dane w aplikacji); każda zmiana będzie potem zapisywana do niego automatycznie.");
       setText("autosave-pick", fsState === "prompt" ? "Zezwól" : "Utwórz nowy…");
-      $("autosave-load").hidden = fsState === "prompt"; // przy wznawianiu zgody nie ma czego wczytywać
       $("autosave-dialog").showModal();
     }
   })();
@@ -2859,16 +2879,17 @@
       r.parent = e?.parentId || "";
       r.comb = combinedSec(e, r.total); // Completed Work do wysłania = czas zanotowany w Azure + lokalny jeszcze nie wysłany (jak „Łącznie” na kartach)
     }
-    const keep = (key) => !filter || filter(key);
+    // skipAzure = task usunięty z okna wysyłki („Pomiń”): pomijany w wysyłce i CSV, dopóki ikona paczki go nie przywróci
+    const keep = (key) => !state.backlog[key]?.skipAzure && (!filter || filter(key));
     return { rows: rows.filter((r) => keep(`wi:${r.wi}`)), fresh: fresh.filter((r) => keep(r.key)), useTotal, withTitle, now };
   }
   const daysWithEntries = () => sortedDays().filter((d) => d.segments.length);
   /** Zadania niezsynchronizowane z Azure: "new" – bez numeru pod historyjką (powstanie w Azure), "time" – z numerem, a suma czasu inna niż ostatnio wysłana. */
   function azurePending(now = Date.now()) {
     const out = new Map();
-    for (const { key } of newAzureTasks()) out.set(key, "new");
+    for (const { key, e } of newAzureTasks()) { if (!e.skipAzure) out.set(key, "new"); }
     // niezsynchronizowany = lokalny czas inny niż ostatnio wysłany; sam czas w Azure (np. dopisany w Boards) nie wymaga wysyłki – wysyłka i tak go sumuje
-    for (const [key, e] of Object.entries(state.backlog)) { if (!e.wi || entryBase(e) !== "praca") continue; const sec = keyUsage(key, now).sec; if (sec > 0 && sec !== (e.sentSec || 0)) out.set(key, "time"); }
+    for (const [key, e] of Object.entries(state.backlog)) { if (!e.wi || entryBase(e) !== "praca" || e.skipAzure) continue; const sec = keyUsage(key, now).sec; if (sec > 0 && sec !== (e.sentSec || 0)) out.set(key, "time"); }
     return out;
   }
   const pendingTitle = (kind) => (kind === "new" ? "Nowy task – nie ma go jeszcze w Azure. Wyślij: powstanie pod swoją User Story (z czasem i estymatą)"
@@ -2922,24 +2943,39 @@
   function reviewPush({ rows, fresh, useTotal, withTitle, now }, label) {
     const items = [...fresh.map((r) => ({ kind: "fresh", r, sec: r.total })), ...rows.map((r) => ({ kind: "row", r, sec: useTotal ? r.comb ?? r.total : r.inRange }))];
     setText("push-info", `${label} · ${plural(items.length, "task", "taski", "tasków")}`);
-    $("push-table").innerHTML = `<div class="push-row head"><span>Task</span><span>Tytuł</span><span>Estymata</span><span>Czas (h:mm)</span><span>Azure</span></div>` + items.map((it, i) => `
+    $("push-table").innerHTML = `<div class="push-row head"><span>Task</span><span>Tytuł</span><span>Estymata</span><span>Czas (h:mm)</span><span>Azure</span><span></span></div>` + items.map((it, i) => `
       <div class="push-row" data-i="${i}">
         <span class="push-id">${it.kind === "fresh" ? `<span class="badge noid">nowy</span><small title="User Story – rodzic">${esc(storyLabel(it.r.parent))}</small>` : `<span class="entry-wi">#${esc(it.r.wi)}</span>${it.r.parent ? `<small title="User Story – rodzic">${esc(storyLabel(it.r.parent))}</small>` : ""}`}</span>
         <input type="text" data-f="title" value="${esc(it.r.title || "")}" placeholder="Tytuł taska" autocomplete="off" spellcheck="false" ${it.kind === "fresh" ? "required" : ""} />
         <input type="text" data-f="est" class="push-est" value="${it.r.est > 0 ? fmtHM(it.r.est) : ""}" placeholder="h:mm" inputmode="decimal" autocomplete="off" title="Estymata (Original Estimate) – puste = bez estymaty" />
         <input type="text" data-f="time" value="${fmtHM(it.sec)}" placeholder="h:mm" inputmode="decimal" autocomplete="off" />
         <span class="push-azure" title="Completed Work w godzinach dziesiętnych – tak trafi do Azure"><b data-az>${azureH(it.sec)}</b></span>
+        <button type="button" class="btn entry-btn delete push-skip" data-skip title="Usuń z wysyłki – task będzie pomijany w kolejnych wysyłkach, aż przywrócisz go ikoną paczki na tasku" aria-label="Usuń task z wysyłki">${ICON.trash}</button>
       </div>`).join("");
     const dlg = $("push-dialog"), form = $("push-form");
     return new Promise((resolve) => {
       // zdarzenie „close” okna przychodzi asynchronicznie – sprzątamy tylko własne uchwyty, żeby spóźnione zamknięcie nie zepsuło kolejnego otwarcia
       let done = false;
-      const finish = (ok) => { if (done) return; done = true; if (dlg.onclose === onClose) dlg.onclose = null; if (form.onsubmit === onSubmit) form.onsubmit = null; resolve(ok); };
+      const finish = (ok) => { if (done) return; done = true; if (dlg.onclose === onClose) dlg.onclose = null; if (form.onsubmit === onSubmit) form.onsubmit = null; if ($("push-table").onclick === onSkip) $("push-table").onclick = null; resolve(ok); };
       const onClose = () => finish(null);
+      // „Usuń z wysyłki”: task dostaje skipAzure – znika z okna i z kolejnych wysyłek, aż ikona paczki na tasku go przywróci
+      const onSkip = (ev) => {
+        const b = ev.target.closest("button[data-skip]");
+        if (!b) return;
+        const rowEl = b.closest(".push-row"), it = items[Number(rowEl.dataset.i)];
+        const e = state.backlog[it.kind === "fresh" ? it.r.key : `wi:${it.r.wi}`];
+        if (e) { e.skipAzure = true; commit(); }
+        it.skipped = true; rowEl.remove();
+        const left = items.filter((x) => !x.skipped).length;
+        setText("push-info", `${label} · ${plural(left, "task", "taski", "tasków")}`);
+        toast(`Task ${it.kind === "fresh" ? `„${it.r.title}”` : `#${it.r.wi}`} pominięty w wysyłkach do Azure – przywrócisz go ikoną paczki na tasku.`);
+        if (!left) { finish(null); dlg.close(); }
+      };
       const onSubmit = (e) => {
         e.preventDefault();
         const out = { rows: [], fresh: [], useTotal, withTitle, now };
         for (const [i, it] of items.entries()) {
+          if (it.skipped) continue;
           const row = $("push-table").querySelector(`.push-row[data-i="${i}"]`), tIn = row.querySelector('[data-f="title"]'), hIn = row.querySelector('[data-f="time"]'), eIn = row.querySelector('[data-f="est"]');
           const title = tIn.value.trim(), h = hIn.value.trim() ? parseHours(hIn.value) : 0, est = eIn.value.trim() ? parseHours(eIn.value) : 0;
           eIn.classList.toggle("invalid", est === null || est < 0);
@@ -2954,7 +2990,7 @@
         }
         finish(out); dlg.close();
       };
-      dlg.onclose = onClose; form.onsubmit = onSubmit;
+      dlg.onclose = onClose; form.onsubmit = onSubmit; $("push-table").onclick = onSkip;
       dlg.showModal();
       $("push-table").querySelector('input[data-f="title"]')?.focus();
     });

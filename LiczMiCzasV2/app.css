@@ -1074,7 +1074,7 @@ dialog.wide { width: min(1180px, 96vw); }
 
 /* okno przeglądu przed wysyłką do Azure */
 .push-table { display: flex; flex-direction: column; border: 1px solid var(--border); border-radius: var(--radius); max-height: 60vh; overflow: auto; }
-.push-row { display: grid; grid-template-columns: 120px minmax(220px, 1fr) 110px 110px 70px; gap: 10px; align-items: center; padding: 8px 10px; border-bottom: 1px solid var(--border); font-size: 13px; }
+.push-row { display: grid; grid-template-columns: 120px minmax(220px, 1fr) 110px 110px 70px 34px; gap: 10px; align-items: center; padding: 8px 10px; border-bottom: 1px solid var(--border); font-size: 13px; }
 .push-row:last-child { border-bottom: none; }
 .push-row.head { position: sticky; top: 0; z-index: 1; background: var(--surface-2); font-size: 12px; font-weight: 600; color: var(--text-secondary); text-transform: uppercase; letter-spacing: 0.02em; }
 .push-row .push-id { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
@@ -1085,7 +1085,11 @@ dialog.wide { width: min(1180px, 96vw); }
 .push-row .push-azure { font-variant-numeric: tabular-nums; color: var(--text-secondary); }
 .push-row input.push-est { text-align: center; font-variant-numeric: tabular-nums; }
 .push-row .push-azure b { color: var(--text); }
-@media (max-width: 900px) { .push-row { grid-template-columns: 100px minmax(0, 1fr) 90px; } .push-row .push-azure, .push-row .push-est { display: none; } }
+@media (max-width: 900px) { .push-row { grid-template-columns: 100px minmax(0, 1fr) 90px 34px; } .push-row .push-azure, .push-row .push-est { display: none; } }
+/* task pominięty w wysyłce do Azure – ikona paczki z plusem przywraca go na listę wysyłki; wygląd jak pozostałe przyciski karty */
+.entry-btn.skip-az { width: 28px; flex: none; border: 1px solid var(--border); border-radius: 2px; }
+.entry-btn.skip-az:hover { border-color: var(--border-strong); }
+.entry-btn.skip-az svg { width: 16px; height: 16px; }
 .badge.auto-closed { background: var(--danger-light); color: var(--danger); } /* wpis zamknięty automatycznie o 23:59:59 (dzień bez „Zakończ pracę”) */
 
 .az-diff { color: var(--warn); } /* Completed Work w Azure inny niż czas lokalny */

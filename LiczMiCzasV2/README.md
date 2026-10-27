@@ -8,9 +8,12 @@ jest nadpisywany automatycznie przy każdej zmianie danych (File System Access),
 wpisy, których nie ma w Azure – nie ginie; po utracie `localStorage` wczytujesz go przyciskiem Import. Gdy auto-zapis nie działa,
 **zaraz po starcie wyskakuje okienko**: bez wskazanego pliku proponuje **„Utwórz nowy…”** albo **„Wczytaj istniejący…”**
 (wczytany plik zastępuje dane w aplikacji i od razu staje się plikiem auto-zapisu – tak wracasz do danych po czyszczeniu
-przeglądarki; „Utwórz nowy” na pliku z danymi LiczMiCzas też najpierw proponuje wczytanie zamiast nadpisania), a po restarcie przeglądarki – przycisk
+przeglądarki; „Utwórz nowy” wskazany na plik z danymi LiczMiCzas nigdy go nie nadpisuje – proponuje wczytanie, a „Anuluj”
+zostawia plik nietknięty), a po restarcie przeglądarki – przycisk
 „Zezwól” na ponowną zgodę na zapis (w dymku Chrome można zaznaczyć „Zezwalaj przy każdej wizycie”, wtedy pytanie znika na
-stałe); „Później” zamyka okienko do następnego uruchomienia. Ręczna kopia JSON (Ustawienia / okno Eksport) działa jak dotąd.
+stałe); „Później” zamyka okienko do następnego uruchomienia. Wczytanie nie wymaga od razu zgody na zapis – gdy Chrome jej nie
+przyzna (gest użytkownika „zużyty” przez okna dialogowe), dane i tak się wczytują, a auto-zapis czeka na „Wznów (zezwól)”
+w Ustawieniach. Ręczna kopia JSON (Ustawienia / okno Eksport) działa jak dotąd.
 
 ## Instalacja (tryb dewelopera)
 
@@ -53,8 +56,9 @@ zalogowanym do Azure DevOps w tym samym profilu Chrome; gdy sesja wygaśnie, poj
   jej niezsynchronizowanych tasków – klik wysyła taski tej historyjki. Samolocik w **górnej belce** (z licznikiem) wysyła wszystkie.
   Każda wysyłka (także „Wyślij do Azure” w oknie eksportu) najpierw otwiera **okno przeglądu**: lista tasków do wysłania z numerem
   (albo „nowy” i historyjką), edytowalnym tytułem, czasem Completed Work (h:mm, obok podgląd w godzinach dziesiętnych) i estymatą
-  (puste = bez Original Estimate / Remaining Work);
-  dopiero **Wyślij** wysyła, „Anuluj” / Esc przerywa. Poprawki dotyczą tylko tej wysyłki – wpisy w aplikacji zostają, a task liczy się
+  (puste = bez Original Estimate / Remaining Work). Kosz przy wierszu **usuwa task z wysyłki** – dostaje on znacznik „pomijany”
+  i nie trafia do żadnej wysyłki (REST ani CSV), aż klikniesz **ikonę paczki** na tasku (lista User Story albo panel listy zadań),
+  która przywraca go na listę wysyłki; dopiero **Wyślij** wysyła, „Anuluj” / Esc przerywa. Poprawki dotyczą tylko tej wysyłki – wpisy w aplikacji zostają, a task liczy się
   za zsynchronizowany względem czasu lokalnego. Wysyłka ustawia Completed Work na „Łącznie” (czas zanotowany w Azure + lokalny
   ze wszystkich dni jeszcze nie wysłany) i pokazuje wynik jako powiadomienie
   u dołu strony; błędy per task – osobne powiadomienie (czerwone). Trwający task jest zawsze niezsynchronizowany (jego czas rośnie). Przy odświeżeniu sprintu wtyczka zapamiętuje też
