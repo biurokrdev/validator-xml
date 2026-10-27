@@ -3,7 +3,7 @@
   "use strict";
 
   const STORAGE_KEY = "liczmiczas.v2";
-  const DEFAULTS = { orgUrl: "", azureProject: "", azureTeam: "", sprintPath: "", sprints: [], spHours: 6, workHours: 8, breakHours: 2, dayStart: "08:00", dayEnd: "16:00" }; // dayStart/dayEnd: zwykłe godziny pracy // spHours: 1 Story Point = tyle godzin (estymata User Story)
+  const DEFAULTS = { orgUrl: "", azureProject: "", azureTeam: "", sprintPath: "", sprints: [], workHours: 8, breakHours: 2, dayStart: "08:00", dayEnd: "16:00" }; // dayStart/dayEnd: zwykłe godziny pracy
   // Kategorie bazowe – od nich zależy, jak czas wpisu jest liczony; typy z ustawień są tylko ich nazwanymi wariantami.
   const BASES = { praca: "praca", org: "scrum", other: "inne", break: "przerwa" }; // trzy grupy czasu; "org" to historyczny klucz grupy „scrum” (dawniej „organizacyjne”)
   const DEFAULT_TYPES = [
@@ -536,7 +536,7 @@
     }
     storyPopFor = anchor;
     storyPop.querySelector("ul").innerHTML = hits.length
-      ? hits.map((st, i) => `<li><button type="button" class="${i === 0 ? "first" : ""}" data-id="${esc(st.id)}"><span class="entry-wi">#${esc(st.id)}</span><span class="pick-title">${esc(st.title)}<small>${esc(st.state || "")}${st.sp != null ? ` · ${esc(st.sp)} SP` : ""}${st.assigned ? ` · ${esc(st.assigned)}` : ""}</small></span></button></li>`).join("")
+      ? hits.map((st, i) => `<li><button type="button" class="${i === 0 ? "first" : ""}" data-id="${esc(st.id)}"><span class="entry-wi">#${esc(st.id)}</span><span class="pick-title">${esc(st.title)}<small>${esc(st.state || "")}${st.sp != null ? ` · est. ${esc(st.sp)} h` : ""}${st.assigned ? ` · ${esc(st.assigned)}` : ""}</small></span></button></li>`).join("")
       : `<li class="muted small">${!activeStories().length ? "Brak aktywnych User Story – wybierz sprint w górnej belce (Iteration) albo pobierz z Azure."
         : anchor.value.trim() ? `Brak User Story pasującej do „${esc(anchor.value.trim())}”${$("f-mine").checked ? " wśród Twoich" : ""}.`
         : "Brak aktywnych User Story przypisanych do Ciebie w tym sprincie – wyłącz „Moje UserStory”, żeby zobaczyć wszystkie."}</li>`;
@@ -763,9 +763,9 @@
       const url = workItemUrl(id), sumDay = rows.reduce((a, r) => a + r.daySec, 0), sumTotal = rows.reduce((a, r) => a + r.total, 0), np = pendOf(id), closed = closedStory(s);
       // suma Completed Work z Azure: wszystkie taski historyjki (s.azH z pobrania sprintu); starsze dane bez azH – przynajmniej Twoje taski
       const sumAz = Number(s.azH) || rows.reduce((a, r) => a + (Number(r.e.azureCompletedH) || 0), 0);
-      // estymata historyjki: Story Points × „1 Story Point =” (ustawienia); bez SP w Azure – suma estymat jej tasków
-      const spH = S().spHours || 0, estSec = s.sp != null && spH ? s.sp * spH * H : rows.reduce((a, r) => a + (r.e.estimateH || 0) * H, 0);
-      const estTitle = s.sp != null && spH ? `Story Points: ${s.sp} × ${fmtHM(spH * H)} (ustawienia: „1 Story Point =”)` : "Suma estymat tasków – historyjka nie ma Story Points w Azure";
+      // estymata historyjki: pole Story Points / Effort w Azure trzyma u nas godziny – wartość wprost, bez przeliczania; bez wartości – suma estymat tasków
+      const estSec = s.sp != null ? s.sp * H : rows.reduce((a, r) => a + (r.e.estimateH || 0) * H, 0);
+      const estTitle = s.sp != null ? `Estymata User Story z Azure: ${s.sp} h (pole Story Points – wartość w godzinach)` : "Suma estymat tasków – historyjka nie ma estymaty w Azure";
       cards.push(`
         <li class="story-card ${closed ? "closed" : ""} ${estSec > 0 && sumTotal > estSec ? "over-est" : ""}" data-story="${esc(id)}"${estSec > 0 && sumTotal > estSec ? ' title="Suma czasu tasków przekroczyła estymatę User Story"' : ""}>
           <div class="story-head">
@@ -1499,7 +1499,7 @@
     $("sprint-stories").hidden = !Object.keys(state.stories).length;
     setText("sprint-stories-count", `(${stories.length})`);
     const pendOf = (id) => [...pending.keys()].filter((k) => state.backlog[k]?.parentId === id).length;
-    $("sprint-stories-list").innerHTML = stories.map((s) => { const u = workItemUrl(s.id), np = pendOf(s.id); return `<li data-story="${esc(s.id)}">${u ? `<a class="entry-wi" href="${esc(u)}" target="_blank" rel="noopener">#${esc(s.id)}</a>` : `<span class="entry-wi">#${esc(s.id)}</span>`}<span class="st-title" title="${esc(s.title)}">${esc(s.title)}</span><span class="muted small">${esc(s.state || "")}${s.sp != null ? ` · ${esc(s.sp)} SP` : ""}${s.assigned ? ` · ${esc(s.assigned)}` : ""}${Number(s.azH) ? ` · <span title="Suma Completed Work wszystkich tasków tej historyjki w Azure (godziny dziesiętnie)">Azure ${Number(s.azH).toFixed(2)} h</span>` : ""}</span>${np ? `<button type="button" class="btn st-push" data-story-push title="${plural(np, "niezsynchronizowany task", "niezsynchronizowane taski", "niezsynchronizowanych tasków")} pod tą User Story – wyślij do Azure">${ICON.plane}${np}</button>` : ""}</li>`; }).join("") || `<li class="muted">Brak User Story pasujących do wyszukiwania.</li>`;
+    $("sprint-stories-list").innerHTML = stories.map((s) => { const u = workItemUrl(s.id), np = pendOf(s.id); return `<li data-story="${esc(s.id)}">${u ? `<a class="entry-wi" href="${esc(u)}" target="_blank" rel="noopener">#${esc(s.id)}</a>` : `<span class="entry-wi">#${esc(s.id)}</span>`}<span class="st-title" title="${esc(s.title)}">${esc(s.title)}</span><span class="muted small">${esc(s.state || "")}${s.sp != null ? ` · est. ${esc(s.sp)} h` : ""}${s.assigned ? ` · ${esc(s.assigned)}` : ""}${Number(s.azH) ? ` · <span title="Suma Completed Work wszystkich tasków tej historyjki w Azure (godziny dziesiętnie)">Azure ${Number(s.azH).toFixed(2)} h</span>` : ""}</span>${np ? `<button type="button" class="btn st-push" data-story-push title="${plural(np, "niezsynchronizowany task", "niezsynchronizowane taski", "niezsynchronizowanych tasków")} pod tą User Story – wyślij do Azure">${ICON.plane}${np}</button>` : ""}</li>`; }).join("") || `<li class="muted">Brak User Story pasujących do wyszukiwania.</li>`;
     const html = items.map(({ key, e, sec, last, entries }) => {
       const running = key === runningKey, url = workItemUrl(e.wi), type = types().find((x) => x.id === e.typeId), base = type ? type.base : BASES[e.type] ? e.type : "praca";
       const wiHtml = !e.wi ? "" : url ? `<a class="entry-wi" href="${esc(url)}" target="_blank" rel="noopener">#${esc(e.wi)}</a>` : `<span class="entry-wi">#${esc(e.wi)}</span>`;
@@ -1610,7 +1610,6 @@
   function renderSettings() {
     $("s-work").value = fmtHM(S().workHours * H);
     $("s-break").value = fmtHM(S().breakHours * H);
-    $("s-sp").value = fmtHM((S().spHours || 0) * H);
     $("s-day-start").value = S().dayStart || "08:00"; $("s-day-end").value = S().dayEnd || "16:00";
     $("s-org").value = S().orgUrl || "";
     $("s-project").value = S().azureProject || "";
@@ -2351,7 +2350,7 @@
   for (const [id, key] of [["s-day-start", "dayStart"], ["s-day-end", "dayEnd"]]) { // zwykłe godziny pracy (gg:mm)
     on(id, "change", () => { if (normalizeClock($(id)) && $(id).value) S()[key] = $(id).value; renderSettings(); commit(); });
   }
-  for (const [id, key, ok] of [["s-work", "workHours", (v) => v > 0], ["s-break", "breakHours", (v) => v >= 0], ["s-sp", "spHours", (v) => v > 0]]) {
+  for (const [id, key, ok] of [["s-work", "workHours", (v) => v > 0], ["s-break", "breakHours", (v) => v >= 0]]) {
     on(id, "change", () => { const v = parseHours($(id).value); if (v !== null && ok(v)) S()[key] = v; renderSettings(); commit(); });
   }
   on("s-org", "change", () => { S().orgUrl = $("s-org").value.trim(); commit(); });
