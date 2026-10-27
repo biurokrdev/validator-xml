@@ -35,7 +35,7 @@ zalogowanym do Azure DevOps w tym samym profilu Chrome; gdy sesja wygaśnie, poj
   historyjka jest dociągana po numerze i task jest pod nią, nie w „Bez User Story”. Wszystko to wpisuje na
   listę zadań: nowy task dostaje typ „zadanie”, estymatę i stan z Azure; task, który już był na liście (także tylko z tytułem), dostaje
   numer i rodzica, a jego typ, estymata i stan lokalny zostają. User Story ze sprintu są rozwijaną listą u góry panelu „Lista zadań”
-  (numer, tytuł, stan, estymata w godzinach, przypisanie) i wyborem w przełączniku „Wskaż User Story”; historyjki spoza sprintu, pod którymi
+  (numer, tytuł, stan, story pointy, przypisanie) i wyborem w przełączniku „Wskaż User Story”; historyjki spoza sprintu, pod którymi
   masz jeszcze niewysłane taski, zostają do czasu wysyłki. Wybrany sprint i lista sprintów są zapamiętane – po starcie bez sieci
   belka działa z ostatnich danych, a wynik odświeżenia (albo błąd) pokazuje **powiadomienie u dołu strony** (znika po 10 s, najechanie
   wstrzymuje, X zamyka od razu; postęp „Pobieranie…” to jedno powiadomienie podmieniane wynikiem). Importu z pliku CSV w v2 nie ma.
@@ -161,8 +161,8 @@ i oś czasu opisana wyżej. „UserStory” chowa formularz i oś czasu – zost
 dnia; z filtrem), która jak w AsystentCzasu pokazuje kafle wszystkich User Story ze sprintu (checkbox **Tylko moje** nad listą
 zawęża kafle do historyjek przypisanych do Ciebie – po koncie albo nazwie z Azure – oraz tych, pod którymi masz taski; wybór jest
 zapamiętywany): numer (link do Azure), tytuł, stan,
-**Estymata** (wartość pola Story Points / Effort z Azure wprost jako **godziny** – bez przeliczania; bez wartości w Azure – suma
-estymat tasków), **Dziś** (czas
+**Estymata** (Story Points z Azure pokazywane **1:1, bez żadnego przeliczania** – wpisane 21 to „21”, 13.5 to „13.5”; w zespole
+czytamy tę liczbę jak godziny, ale w Azure to nadal pole Story Points; historyjka bez SP – suma estymat tasków, h:mm), **Dziś** (czas
 tasków dzisiaj, zegar), **Łącznie** (czas naliczony w aplikacji), **Azure X h** (suma Completed Work **wszystkich** tasków historyjki w Azure, także
 cudzych – wtyczka przy odświeżeniu sprintu dociąga Completed Work każdego taska sprintu; widać, ile czasu historyjka już zajęła,
 zanim cokolwiek naliczysz lokalnie; ta sama wartość jest przy historyjce na liście „User Story w sprincie” w panelu), liczbę tasków, przypisanie; przy niezsynchronizowanych taskach samolocik z liczbą (wysyła taski
@@ -175,8 +175,8 @@ do Azure jako Completed Work); rozwinięcie zostaje do przeładowania strony. Ob
 wpis dziś i od razu przełącza na zakładkę Taski z osią czasu na dzisiaj), ■ Zatrzymaj, ✕ Zamknij task (stan Closed; trwający jest
 najpierw zatrzymany), synchronizacja i edycja.
 **Przekroczona estymata** jest wyróżniona graficznie (lekkie czerwone tło, czerwona krawędź i czerwone wartości, bez opisów):
-task – gdy czas łączny przekroczy jego estymatę; User Story – gdy suma czasu jej tasków przekroczy estymatę historyjki (pole
-Story Points w godzinach, np. 36 = 36:00; bez wartości – suma estymat tasków). Na osi czasu kartę taska
+task – gdy czas łączny przekroczy jego estymatę; User Story – gdy suma czasu jej tasków przekroczy estymatę historyjki (Story
+Points czytane jak godziny: 21 SP = 21 h; bez SP – suma estymat tasków). Na osi czasu kartę taska
 po estymacie wyróżnia to samo tło.
 
 Na **zamkniętej User Story** nie da się nic wznowić ani założyć: jej taski mają nieaktywny przycisk „Zamknięta US” i nie ma formatki dodawania,
@@ -248,7 +248,7 @@ tytułem), także te z dni sprzed wprowadzenia listy. Zadania łączą się po I
   wyszukiwarka podpowiada tylko historyjki sprintu przypisane do Ciebie (po koncie albo nazwie z Azure); wyłączony – wszystkie
   historyjki sprintu bez względu na osobę. Po włączeniu przełącznika
   pojawia się wiersz: **User Story (nr)** i **User Story (tytuł)** – oba pola to wyszukiwarki: wpisanie fragmentu numeru albo tytułu
-  (albo klik w pole) pokazuje listę pasujących historyjek ze sprintu (numer, tytuł, stan, estymata w godzinach, przypisanie); klik, ↓ albo Enter
+  (albo klik w pole) pokazuje listę pasujących historyjek ze sprintu (numer, tytuł, stan, SP, przypisanie); klik, ↓ albo Enter
   wybiera i wypełnia oba pola, pełny numer wybiera od razu;
   numer, który nie jest aktywną historyjką, świeci na czerwono i blokuje dodanie. Wiersz historyjki stoi **nad** polami zadania.
   W tym trybie każdy task jest **nowym taskiem w Azure**: **tytuł jest wymagany**, a pola Task (Azure) nie ma – numer nada Azure

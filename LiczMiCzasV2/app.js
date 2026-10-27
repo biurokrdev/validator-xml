@@ -536,7 +536,7 @@
     }
     storyPopFor = anchor;
     storyPop.querySelector("ul").innerHTML = hits.length
-      ? hits.map((st, i) => `<li><button type="button" class="${i === 0 ? "first" : ""}" data-id="${esc(st.id)}"><span class="entry-wi">#${esc(st.id)}</span><span class="pick-title">${esc(st.title)}<small>${esc(st.state || "")}${st.sp != null ? ` · est. ${esc(st.sp)} h` : ""}${st.assigned ? ` · ${esc(st.assigned)}` : ""}</small></span></button></li>`).join("")
+      ? hits.map((st, i) => `<li><button type="button" class="${i === 0 ? "first" : ""}" data-id="${esc(st.id)}"><span class="entry-wi">#${esc(st.id)}</span><span class="pick-title">${esc(st.title)}<small>${esc(st.state || "")}${st.sp != null ? ` · ${esc(st.sp)} SP` : ""}${st.assigned ? ` · ${esc(st.assigned)}` : ""}</small></span></button></li>`).join("")
       : `<li class="muted small">${!activeStories().length ? "Brak aktywnych User Story – wybierz sprint w górnej belce (Iteration) albo pobierz z Azure."
         : anchor.value.trim() ? `Brak User Story pasującej do „${esc(anchor.value.trim())}”${$("f-mine").checked ? " wśród Twoich" : ""}.`
         : "Brak aktywnych User Story przypisanych do Ciebie w tym sprincie – wyłącz „Moje UserStory”, żeby zobaczyć wszystkie."}</li>`;
@@ -763,9 +763,11 @@
       const url = workItemUrl(id), sumDay = rows.reduce((a, r) => a + r.daySec, 0), sumTotal = rows.reduce((a, r) => a + r.total, 0), np = pendOf(id), closed = closedStory(s);
       // suma Completed Work z Azure: wszystkie taski historyjki (s.azH z pobrania sprintu); starsze dane bez azH – przynajmniej Twoje taski
       const sumAz = Number(s.azH) || rows.reduce((a, r) => a + (Number(r.e.azureCompletedH) || 0), 0);
-      // estymata historyjki: pole Story Points / Effort w Azure trzyma u nas godziny – wartość wprost, bez przeliczania; bez wartości – suma estymat tasków
+      // estymata historyjki: Story Points z Azure pokazywane 1:1 (21 → „21”, 13.5 → „13.5”), u nas czytane jak godziny – tylko do
+      // porównania z czasem tasków (wyróżnienie przekroczenia) wartość jest brana jako godziny; bez SP – suma estymat tasków (h:mm)
       const estSec = s.sp != null ? s.sp * H : rows.reduce((a, r) => a + (r.e.estimateH || 0) * H, 0);
-      const estTitle = s.sp != null ? `Estymata User Story z Azure: ${s.sp} h (pole Story Points – wartość w godzinach)` : "Suma estymat tasków – historyjka nie ma estymaty w Azure";
+      const estShown = s.sp != null ? esc(s.sp) : f2(estSec);
+      const estTitle = s.sp != null ? `Story Points z User Story (wartość 1:1 z Azure; u nas czytana jak godziny)` : "Suma estymat tasków – historyjka nie ma Story Points w Azure";
       cards.push(`
         <li class="story-card ${closed ? "closed" : ""} ${estSec > 0 && sumTotal > estSec ? "over-est" : ""}" data-story="${esc(id)}"${estSec > 0 && sumTotal > estSec ? ' title="Suma czasu tasków przekroczyła estymatę User Story"' : ""}>
           <div class="story-head">
@@ -773,7 +775,7 @@
               <div class="story-title">${url ? `<a class="entry-wi" href="${esc(url)}" target="_blank" rel="noopener">#${esc(id)}</a>` : `<span class="entry-wi">#${esc(id)}</span>`}<span>${esc(s.title || `User Story #${id}`)}</span></div>
               <div class="story-meta">
                 <span class="state-label ${closed ? "closed" : "active"}" title="Stan User Story w Azure">${esc(s.state || "—")}</span>
-                <span title="${esc(estTitle)}">Estymata: <b>${f2(estSec)}</b></span>
+                <span title="${esc(estTitle)}">Estymata: <b>${estShown}</b></span>
                 <span class="story-total" title="Czas tasków tej historyjki dziś">${ICON.clock}Dziś: <b>${f2(sumDay)}</b></span>
                 <span title="Czas tasków tej historyjki łącznie (także zamkniętych)">Łącznie: <b>${f2(sumTotal)}</b></span>
                 ${sumAz ? `<span class="st-az" title="Suma Completed Work wszystkich tasków tej historyjki w Azure – także cudzych (godziny dziesiętnie, z ostatniego pobrania sprintu)">Azure ${sumAz.toFixed(2)} h</span>` : ""}
@@ -1499,7 +1501,7 @@
     $("sprint-stories").hidden = !Object.keys(state.stories).length;
     setText("sprint-stories-count", `(${stories.length})`);
     const pendOf = (id) => [...pending.keys()].filter((k) => state.backlog[k]?.parentId === id).length;
-    $("sprint-stories-list").innerHTML = stories.map((s) => { const u = workItemUrl(s.id), np = pendOf(s.id); return `<li data-story="${esc(s.id)}">${u ? `<a class="entry-wi" href="${esc(u)}" target="_blank" rel="noopener">#${esc(s.id)}</a>` : `<span class="entry-wi">#${esc(s.id)}</span>`}<span class="st-title" title="${esc(s.title)}">${esc(s.title)}</span><span class="muted small">${esc(s.state || "")}${s.sp != null ? ` · est. ${esc(s.sp)} h` : ""}${s.assigned ? ` · ${esc(s.assigned)}` : ""}${Number(s.azH) ? ` · <span title="Suma Completed Work wszystkich tasków tej historyjki w Azure (godziny dziesiętnie)">Azure ${Number(s.azH).toFixed(2)} h</span>` : ""}</span>${np ? `<button type="button" class="btn st-push" data-story-push title="${plural(np, "niezsynchronizowany task", "niezsynchronizowane taski", "niezsynchronizowanych tasków")} pod tą User Story – wyślij do Azure">${ICON.plane}${np}</button>` : ""}</li>`; }).join("") || `<li class="muted">Brak User Story pasujących do wyszukiwania.</li>`;
+    $("sprint-stories-list").innerHTML = stories.map((s) => { const u = workItemUrl(s.id), np = pendOf(s.id); return `<li data-story="${esc(s.id)}">${u ? `<a class="entry-wi" href="${esc(u)}" target="_blank" rel="noopener">#${esc(s.id)}</a>` : `<span class="entry-wi">#${esc(s.id)}</span>`}<span class="st-title" title="${esc(s.title)}">${esc(s.title)}</span><span class="muted small">${esc(s.state || "")}${s.sp != null ? ` · ${esc(s.sp)} SP` : ""}${s.assigned ? ` · ${esc(s.assigned)}` : ""}${Number(s.azH) ? ` · <span title="Suma Completed Work wszystkich tasków tej historyjki w Azure (godziny dziesiętnie)">Azure ${Number(s.azH).toFixed(2)} h</span>` : ""}</span>${np ? `<button type="button" class="btn st-push" data-story-push title="${plural(np, "niezsynchronizowany task", "niezsynchronizowane taski", "niezsynchronizowanych tasków")} pod tą User Story – wyślij do Azure">${ICON.plane}${np}</button>` : ""}</li>`; }).join("") || `<li class="muted">Brak User Story pasujących do wyszukiwania.</li>`;
     const html = items.map(({ key, e, sec, last, entries }) => {
       const running = key === runningKey, url = workItemUrl(e.wi), type = types().find((x) => x.id === e.typeId), base = type ? type.base : BASES[e.type] ? e.type : "praca";
       const wiHtml = !e.wi ? "" : url ? `<a class="entry-wi" href="${esc(url)}" target="_blank" rel="noopener">#${esc(e.wi)}</a>` : `<span class="entry-wi">#${esc(e.wi)}</span>`;
