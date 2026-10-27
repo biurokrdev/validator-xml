@@ -138,25 +138,32 @@ const Azure = (() => {
   }
 
   /**
-   * Nowy Task pod User Story: tytuł, przypisanie, obszar i iteracja historyjki, estymata (Original + Remaining – proces wymaga
-   * wypełnionego Remaining Work), Completed Work i link rodzic → dziecko (Hierarchy-Reverse). Task zamknięty w aplikacji dostaje
-   * potem stan Closed (Agile) / Done (Scrum).
+   * Nowy Task pod User Story: tytuł, przypisanie, obszar i iteracja historyjki, estymata (tylko Original Estimate),
+   * Completed Work i link rodzic → dziecko (Hierarchy-Reverse). Task zamknięty w aplikacji dostaje potem stan Closed (Agile) /
+   * Done (Scrum). Remaining Work: organizacja nie pozwala go wypełniać (w formularzu jest read-only), ale przy tworzeniu bywa
+   * wymagane niepuste – dlatego pierwsza próba idzie z 0 (nic nie szacujemy), a gdy Azure odrzuci właśnie przez to pole
+   * (reguła read-only działa też na API), druga próba idzie w ogóle bez niego. Przy aktualizacjach pole nie jest nigdy dotykane.
    */
   async function createTask(cfg, story, { title, assignee, estimateH, completedH, closed }) {
     const project = story.project || cfg.project;
     if (!project) throw new Error("Nie wiem, w którym projekcie utworzyć task – ustaw projekt w ustawieniach (Azure DevOps).");
     const est = estimateH || 0, done = completedH || 0;
-    const ops = [
+    const opsWith = (remaining) => [
       { op: "add", path: `/fields/${F.title}`, value: title },
       ...(assignee ? [{ op: "add", path: `/fields/${F.assigned}`, value: assignee }] : []),
       ...(story.area ? [{ op: "add", path: `/fields/${F.area}`, value: story.area }] : []),
       ...(story.iteration ? [{ op: "add", path: `/fields/${F.iteration}`, value: story.iteration }] : []),
-      // Remaining Work tylko tutaj – przy tworzeniu Azure wymaga niepustej wartości; później pole bywa read-only i nie jest już dotykane
-      ...(est ? [{ op: "add", path: `/fields/${F.est}`, value: round2(est) }, { op: "add", path: `/fields/${F.remaining}`, value: round2(Math.max(0, est - done)) }] : []),
+      ...(est ? [{ op: "add", path: `/fields/${F.est}`, value: round2(est) }] : []),
+      ...(remaining ? [{ op: "add", path: `/fields/${F.remaining}`, value: 0 }] : []),
       ...(done ? [{ op: "add", path: `/fields/${F.completed}`, value: round2(done) }] : []),
       { op: "add", path: "/relations/-", value: { rel: "System.LinkTypes.Hierarchy-Reverse", url: `${cfg.base}/_apis/wit/workItems/${story.id}` } },
     ];
-    const it = await call(cfg, `/${encodeURIComponent(project)}/_apis/wit/workitems/$Task?${API}`, ops, "application/json-patch+json");
+    const create = (remaining) => call(cfg, `/${encodeURIComponent(project)}/_apis/wit/workitems/$Task?${API}`, opsWith(remaining), "application/json-patch+json");
+    let it;
+    try { it = await create(true); } catch (err) {
+      if (err instanceof AuthError || !/remaining/i.test(err?.message || "")) throw err;
+      it = await create(false); // odrzucone przez Remaining Work (pole read-only) – jeszcze raz bez niego
+    }
     if (closed) {
       const patch = (state, reason) => call(cfg, `/_apis/wit/workitems/${it.id}?${API}`,
         [{ op: "add", path: `/fields/${F.state}`, value: state }, ...(reason ? [{ op: "add", path: `/fields/${F.reason}`, value: reason }] : [])], "application/json-patch+json", "PATCH");
@@ -167,8 +174,8 @@ const Azure = (() => {
 
   /**
    * Czas istniejącego taska: Completed Work = podana suma (nie przyrost), przy estymacie także Original Estimate.
-   * Remaining Work NIE jest wysyłane – w procesie organizacji pole bywa tylko do odczytu (wypełnia się wyłącznie przy
-   * tworzeniu taska, bo tam Azure wymaga niepustej wartości). „test /rev” odrzuca zapis, gdy task zmienił się w międzyczasie.
+   * Remaining Work NIE jest tu wysyłane – organizacja nie pozwala go wypełniać (przy tworzeniu idzie wymagane 0).
+   * „test /rev” odrzuca zapis, gdy task zmienił się w międzyczasie.
    */
   async function setWork(cfg, taskId, { completedH, estimateH, title }) {
     const it = await call(cfg, `/_apis/wit/workitems/${taskId}?fields=System.Id&${API}`);

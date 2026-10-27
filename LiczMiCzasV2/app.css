@@ -121,6 +121,11 @@ h2 { font-size: 16px; line-height: 22px; margin-bottom: 12px; }
 h3 { font-size: 18px; line-height: 24px; }
 
 /* ---------- Pasek górny (jak nagłówek Azure DevOps) ---------- */
+/* cienka belka „brak połączenia z Azure DevOps” – nad całą stroną, znika sama po powrocie połączenia */
+#azure-bar { position: sticky; top: 0; z-index: 6; height: 26px; line-height: 26px; padding: 0 12px; text-align: center; font-size: 12px; background: var(--danger-btn); color: #fff; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#azure-bar a { color: #fff; font-weight: 600; text-decoration: underline; }
+body:has(#azure-bar:not([hidden])) .topbar { top: 26px; } /* przyklejona górna belka trzyma się pod paskiem */
+
 .topbar {
   height: 48px;
   display: grid;

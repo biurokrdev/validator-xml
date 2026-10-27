@@ -10,6 +10,10 @@
   <script src="theme-init.js"></script>
 </head>
 <body>
+  <!-- cienki pasek nad całą stroną, gdy nie ma połączenia z Azure DevOps (wygasła sesja SSO / brak sieci); znika sam, gdy połączenie wróci -->
+  <div id="azure-bar" role="alert" hidden>
+    Brak połączenia z Azure DevOps – otwórz <a id="azure-bar-link" href="https://dev.azure.com" target="_blank" rel="noopener">Azure Boards</a> w tej przeglądarce i zaloguj się (SSO). Pasek zniknie, gdy połączenie wróci.
+  </div>
   <header class="topbar">
     <div class="brand">
       <!-- przycisk ukryty na życzenie – panel „Lista zadań” zostaje w kodzie (zadania i tak trafiają do rejestru same) -->
@@ -485,7 +489,7 @@
         <div class="settings-row featured azure-block">
           <div class="settings-row-text">
             <b>Azure Boards (CSV) – do <i>Boards → Queries → Import work items</i></b>
-            <span class="muted small"><b>Aktualizacja czasu:</b> zadania z numerem Task (Azure), jako Task – kolumny ID, Work Item Type, Title, Completed Work (godziny dziesiętnie), a przy estymacie także Original Estimate i Remaining Work. Zakres decyduje, które zadania trafią do pliku.</span>
+            <span class="muted small"><b>Aktualizacja czasu:</b> zadania z numerem Task (Azure), jako Task – kolumny ID, Work Item Type, Title, Completed Work (godziny dziesiętnie), a przy estymacie także Original Estimate (Remaining Work nigdy nie jest wypełniane). Zakres decyduje, które zadania trafią do pliku.</span>
             <label class="azure-opt"><input type="checkbox" id="azure-total" checked /> Completed Work = „Łącznie” (czas zanotowany w Azure + lokalny jeszcze nie wysłany); odznacz, aby wpisać tylko czas z zakresu</label>
             <label class="azure-opt"><input type="checkbox" id="azure-title" checked /> dołącz kolumnę Title (Azure nadpisze nią tytuł zadania – odznacz, jeśli tytuły w aplikacji są skrócone)</label>
             <span class="muted small azure-new" id="export-newtasks-info" hidden><b>W tym samym pliku:</b> <span id="export-newtasks-count"></span> pod User Story bez numeru – wiersze z pustym ID (Azure je utworzy), z kolumnami Parent (numer historyjki) oraz Area / Iteration Path z historyjki; kolumna Title jest wtedy zawsze w pliku. Po imporcie wyeksportuj taski z Azure i wczytaj tutaj, żeby dostały numery.</span>

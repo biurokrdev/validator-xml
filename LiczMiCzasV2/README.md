@@ -56,7 +56,7 @@ zalogowanym do Azure DevOps w tym samym profilu Chrome; gdy sesja wygaśnie, poj
   jej niezsynchronizowanych tasków – klik wysyła taski tej historyjki. Samolocik w **górnej belce** (z licznikiem) wysyła wszystkie.
   Każda wysyłka (także „Wyślij do Azure” w oknie eksportu) najpierw otwiera **okno przeglądu**: lista tasków do wysłania z numerem
   (albo „nowy” i historyjką), edytowalnym tytułem, czasem Completed Work (h:mm, obok podgląd w godzinach dziesiętnych) i estymatą
-  (puste = bez Original Estimate / Remaining Work). Kosz przy wierszu **usuwa task z wysyłki** – dostaje on znacznik „pomijany”
+  (puste = bez Original Estimate; Remaining Work nigdy nie dostaje wartości – nowy task ma wymagane 0). Kosz przy wierszu **usuwa task z wysyłki** – dostaje on znacznik „pomijany”
   i nie trafia do żadnej wysyłki (REST ani CSV), aż klikniesz **ikonę paczki** na tasku (lista User Story albo panel listy zadań),
   która przywraca go na listę wysyłki; dopiero **Wyślij** wysyła, „Anuluj” / Esc przerywa. Poprawki dotyczą tylko tej wysyłki – wpisy w aplikacji zostają, a task liczy się
   za zsynchronizowany względem czasu lokalnego. Wysyłka ustawia Completed Work na „Łącznie” (czas zanotowany w Azure + lokalny
@@ -70,11 +70,15 @@ zalogowanym do Azure DevOps w tym samym profilu Chrome; gdy sesja wygaśnie, poj
 - **Okno „Eksport” → blok Azure → „Wyślij do Azure”:** robi przez REST dokładnie to, co zrobiłby import pliku CSV z tego okna
   (ten sam zakres i te same opcje): istniejącym taskom ustawia `Completed Work` („Łącznie”: czas z Azure + lokalny jeszcze nie
   wysłany, albo sam czas z zakresu), przy
-  estymacie także `Original Estimate`; `Remaining Work` **nie jest wysyłane przy aktualizacji** (w procesie organizacji pole
-  jest tylko do odczytu – wypełnia się je wyłącznie przy tworzeniu taska, bo tam Azure wymaga niepustej wartości; zabezpieczenie `test /rev` odrzuca zapis, gdy task zmienił się
+  estymacie także `Original Estimate`; `Remaining Work` **nigdy nie jest wypełniane wartością** – organizacja nie pozwala go
+  uzupełniać; przy aktualizacji pole nie jest w ogóle dotykane, a przy tworzeniu taska (gdzie Azure wymaga niepustej wartości)
+  idzie zawsze `0` – nic nie szacujemy (zabezpieczenie `test /rev` odrzuca zapis, gdy task zmienił się
   w międzyczasie), a nowe taski pod User Story tworzy w Azure (tytuł, przypisanie do Ciebie, obszar i iteracja historyjki, estymata,
   Completed Work, link do rodzica; zamknięte w aplikacji dostają stan Closed / Done). Utworzony task od razu dostaje numer w aplikacji –
   jego wpisy i karteczka przechodzą na `#numer`. Wynik (albo błędy per task) jest pod przyciskiem. „Pobierz CSV” zostaje jako droga ręczna.
+- **Brak połączenia z Azure:** gdy zapytanie padnie na SSO (401) albo sieci, nad całą stroną pojawia się cienka czerwona belka
+  z linkiem do Azure Boards – wejście tam i zalogowanie odnawia sesję SSO. Wtyczka co minutę po cichu sprawdza połączenie
+  i belka znika sama, gdy wróci (z powiadomieniem).
 - Ta ścieżka REST nie była jeszcze sprawdzona na prawdziwym Azure – pierwsze „Wyślij do Azure” zrób na jednym tasku.
 - **Tryb testowy (MOCK):** na początku `azure.js` jest `const MOCK = false;` – wtyczka działa produkcyjnie, zapytania idą do
   prawdziwego Azure DevOps. Zmiana na `true` włącza tryb testowy: żadnych zapytań do Azure, zamiast nich przykładowe sprinty (21–24),
@@ -175,8 +179,8 @@ i oś czasu opisana wyżej. „UserStory” chowa formularz i oś czasu – zost
 dnia; z filtrem), która jak w AsystentCzasu pokazuje kafle wszystkich User Story ze sprintu (checkbox **Tylko moje** nad listą
 zawęża kafle do historyjek przypisanych do Ciebie – po koncie albo nazwie z Azure – oraz tych, pod którymi masz taski; wybór jest
 zapamiętywany): numer (link do Azure), tytuł, stan,
-**Estymata** (Story Points z Azure pokazywane **1:1, bez żadnego przeliczania** – wpisane 21 to „21”, 13.5 to „13.5”; w zespole
-czytamy tę liczbę jak godziny, ale w Azure to nadal pole Story Points; historyjka bez SP – suma estymat tasków, h:mm), **Dziś** (czas
+**Estymata** (Story Points z Azure czytane jak godziny i pokazywane **jako czas** – wpisane 2 to „02:00”, 13.5 to „13:30”;
+w Azure to nadal pole Story Points, a oryginalną liczbę SP widać w dymku; historyjka bez SP – suma estymat tasków, h:mm), **Dziś** (czas
 tasków dzisiaj, zegar), **Łącznie** (czas zanotowany w Azure – Completed Work **wszystkich** tasków
 historyjki, także cudzych, dociągany przy odświeżeniu sprintu – plus lokalny czas jeszcze nie wysłany; jedna wartość, widać ile
 historyjka zajęła, zanim cokolwiek naliczysz lokalnie), liczbę tasków, przypisanie; przy niezsynchronizowanych taskach samolocik z liczbą (wysyła taski
@@ -454,8 +458,9 @@ tasków i (gdy takie masz) tworzy nowe taski pod User Story. Plik jest w formaci
 Import work items* (przecinek, UTF-8, kropka dziesiętna) i zawiera **tylko zadania z ID Azure**, jeden wiersz na ID, jako
 `Work Item Type = Task` (User Story i wyżej uzupełniasz ręcznie – nie trafiają do pliku, bo w aplikacji zapisujesz tylko taski).
 Kolumny to nazwy pól Azure: `ID`, `Work Item Type`, `Title`, `Completed Work` (godziny dziesiętnie, np. 5.25), a gdy zadanie
-ma estymatę – także `Original Estimate` (kolumna `Remaining Work` dla istniejących tasków zostaje pusta – pole bywa read-only;
-wypełniana jest tylko nowym taskom, bo przy tworzeniu Azure wymaga wartości). Nic poza tym, bo importer odrzuca nieznane
+ma estymatę – także `Original Estimate`. Kolumna `Remaining Work` jest tylko w pliku tworzącym nowe taski: nowe dostają `0`
+(przy tworzeniu Azure wymaga niepustej wartości, a organizacja nie pozwala pola wypełniać – więc nic nie szacujemy),
+istniejącym zostaje pusta komórka (bez zmiany pola). Nic poza tym, bo importer odrzuca nieznane
 kolumny. Zakres eksportu decyduje, **które** zadania trafią do pliku (te, nad którymi pracowałeś w zakresie).
 
 Dwie opcje w oknie:
