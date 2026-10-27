@@ -417,6 +417,16 @@
             <label class="btn file-btn">Import<input type="file" id="import-json" accept="application/json" hidden /></label>
           </div>
         </div>
+        <div class="settings-row">
+          <div class="settings-row-text">
+            <b>Auto-zapis do pliku JSON</b>
+            <span class="muted small" id="s-autosave-status">Wyłączony – wskaż plik, a każda zmiana będzie zapisywana do niego automatycznie (dane przeżyją czyszczenie przeglądarki).</span>
+          </div>
+          <div class="actions">
+            <button type="button" class="btn" id="s-autosave">Wybierz plik…</button>
+            <button type="button" class="btn" id="s-autosave-off" hidden>Wyłącz</button>
+          </div>
+        </div>
         <p class="muted small">Arkusze CSV: przycisk „Eksport” w panelu „Podsumowanie dnia”.</p>
       </section>
 
@@ -438,6 +448,16 @@
       <div class="actions">
         <button type="button" class="btn primary" id="settings-close">Zamknij</button>
       </div>
+    </div>
+  </dialog>
+
+  <!-- Okno na starcie: auto-zapis do pliku JSON nie działa (brak pliku albo zgody po restarcie) -->
+  <dialog id="autosave-dialog">
+    <h3>Auto-zapis do pliku JSON</h3>
+    <p class="muted" id="autosave-dialog-text"></p>
+    <div class="actions">
+      <button type="button" class="btn" id="autosave-later">Później</button>
+      <button type="button" class="btn primary" id="autosave-pick">Wybierz plik…</button>
     </div>
   </dialog>
 

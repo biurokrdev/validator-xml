@@ -2,7 +2,13 @@
 
 Timer dnia pracy i zadań z Azure Boards – ta sama aplikacja co `LiczMiCzas` (czysty HTML + CSS + JS, bez bibliotek i bez
 backendu), spakowana jako **wtyczka Chrome** z **logowaniem SSO do Azure DevOps**. Kliknięcie ikony wtyczki otwiera aplikację
-w pełnej karcie (a gdy karta już jest – przełącza na nią). Dane są zapisywane w `localStorage` strony wtyczki.
+w pełnej karcie (a gdy karta już jest – przełącza na nią). Dane są zapisywane w `localStorage` strony wtyczki, a przed
+organizacyjnym czyszczeniem danych przeglądarki chroni **Ustawienia → „Auto-zapis do pliku JSON”**: wskazany raz plik na dysku
+jest nadpisywany automatycznie przy każdej zmianie danych (File System Access), więc historia dni – także scrum, przerwy i inne
+wpisy, których nie ma w Azure – nie ginie; po utracie `localStorage` wczytujesz go przyciskiem Import. Gdy auto-zapis nie działa,
+**zaraz po starcie wyskakuje okienko**: bez wskazanego pliku proponuje jego wybór, a po restarcie przeglądarki – przycisk
+„Zezwól” na ponowną zgodę na zapis (w dymku Chrome można zaznaczyć „Zezwalaj przy każdej wizycie”, wtedy pytanie znika na
+stałe); „Później” zamyka okienko do następnego uruchomienia. Ręczna kopia JSON (Ustawienia / okno Eksport) działa jak dotąd.
 
 ## Instalacja (tryb dewelopera)
 
@@ -58,7 +64,8 @@ zalogowanym do Azure DevOps w tym samym profilu Chrome; gdy sesja wygaśnie, poj
 - **Okno „Eksport” → blok Azure → „Wyślij do Azure”:** robi przez REST dokładnie to, co zrobiłby import pliku CSV z tego okna
   (ten sam zakres i te same opcje): istniejącym taskom ustawia `Completed Work` („Łącznie”: czas z Azure + lokalny jeszcze nie
   wysłany, albo sam czas z zakresu), przy
-  estymacie także `Original Estimate` i `Remaining Work` (zabezpieczenie `test /rev` odrzuca zapis, gdy task zmienił się
+  estymacie także `Original Estimate`; `Remaining Work` **nie jest wysyłane przy aktualizacji** (w procesie organizacji pole
+  jest tylko do odczytu – wypełnia się je wyłącznie przy tworzeniu taska, bo tam Azure wymaga niepustej wartości; zabezpieczenie `test /rev` odrzuca zapis, gdy task zmienił się
   w międzyczasie), a nowe taski pod User Story tworzy w Azure (tytuł, przypisanie do Ciebie, obszar i iteracja historyjki, estymata,
   Completed Work, link do rodzica; zamknięte w aplikacji dostają stan Closed / Done). Utworzony task od razu dostaje numer w aplikacji –
   jego wpisy i karteczka przechodzą na `#numer`. Wynik (albo błędy per task) jest pod przyciskiem. „Pobierz CSV” zostaje jako droga ręczna.
@@ -441,7 +448,8 @@ tasków i (gdy takie masz) tworzy nowe taski pod User Story. Plik jest w formaci
 Import work items* (przecinek, UTF-8, kropka dziesiętna) i zawiera **tylko zadania z ID Azure**, jeden wiersz na ID, jako
 `Work Item Type = Task` (User Story i wyżej uzupełniasz ręcznie – nie trafiają do pliku, bo w aplikacji zapisujesz tylko taski).
 Kolumny to nazwy pól Azure: `ID`, `Work Item Type`, `Title`, `Completed Work` (godziny dziesiętnie, np. 5.25), a gdy zadanie
-ma estymatę – także `Original Estimate` i `Remaining Work` (= estymata − cały czas). Nic poza tym, bo importer odrzuca nieznane
+ma estymatę – także `Original Estimate` (kolumna `Remaining Work` dla istniejących tasków zostaje pusta – pole bywa read-only;
+wypełniana jest tylko nowym taskom, bo przy tworzeniu Azure wymaga wartości). Nic poza tym, bo importer odrzuca nieznane
 kolumny. Zakres eksportu decyduje, **które** zadania trafią do pliku (te, nad którymi pracowałeś w zakresie).
 
 Dwie opcje w oknie:

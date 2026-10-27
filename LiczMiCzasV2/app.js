@@ -1,4 +1,4 @@
-/* LiczMiCzas – timer dnia pracy i zadań z Azure Boards (bez zależności, localStorage). */
+/* LiczMiCzas – timer dnia pracy i zadań z Azure Boards (bez zależności, localStorage + auto-zapis do pliku JSON). */
 (() => {
   "use strict";
 
@@ -83,7 +83,11 @@
   let state;
   try { state = normalize(JSON.parse(localStorage.getItem(STORAGE_KEY))); } catch { state = normalize(null); }
 
-  const save = () => localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+  let onSaved = null; // auto-zapis do pliku JSON podpina się tu później (sekcja File System Access)
+  const save = () => {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+    onSaved?.();
+  };
   const S = () => state.settings;
   const workLimit = () => S().workHours * H;
   const breakLimit = () => S().breakHours * H;
@@ -2429,6 +2433,81 @@
   const exportJson = () => { save(); downloadFile(`liczmiczas-${today()}.json`, JSON.stringify(state, null, 2), "application/json"); };
   on("export-json", "click", exportJson);
   on("export-json-all", "click", exportJson);
+
+  // ---------- Auto-zapis do pliku JSON (File System Access) ----------
+  // Raz wskazany plik (uchwyt trzymany w IndexedDB) jest nadpisywany przy każdej zmianie danych – kopia na dysku przeżywa
+  // czyszczenie przeglądarki. Po restarcie Chrome może wymagać ponownej zgody (przycisk „Wznów” w Ustawieniach).
+  const FS_DB = "liczmiczas-fs", FS_KEY = "backup";
+  const fsStore = (mode, run) => new Promise((resolve, reject) => {
+    const open = indexedDB.open(FS_DB, 1);
+    open.onupgradeneeded = () => open.result.createObjectStore("handles");
+    open.onerror = () => reject(open.error);
+    open.onsuccess = () => {
+      const tx = open.result.transaction("handles", mode), req = run(tx.objectStore("handles"));
+      tx.oncomplete = () => { open.result.close(); resolve(req?.result); };
+      tx.onerror = () => { open.result.close(); reject(tx.error); };
+    };
+  });
+  let fsHandle = null, fsTimer = null, fsState = "off"; // off | ok | prompt | error
+  function renderAutosave() {
+    const st = $("s-autosave-status"), btn = $("s-autosave"), off = $("s-autosave-off");
+    off.hidden = !fsHandle;
+    btn.textContent = fsHandle ? (fsState === "prompt" ? "Wznów (zezwól)" : "Zmień plik…") : "Wybierz plik…";
+    st.textContent = !fsHandle ? "Wyłączony – wskaż plik, a każda zmiana będzie zapisywana do niego automatycznie (dane przeżyją czyszczenie przeglądarki)."
+      : fsState === "ok" ? `Włączony – plik „${fsHandle.name}” jest nadpisywany przy każdej zmianie.`
+      : fsState === "prompt" ? `Plik „${fsHandle.name}” czeka na zgodę po restarcie przeglądarki – kliknij „Wznów (zezwól)”.`
+      : `Nie udało się zapisać do „${fsHandle.name}” – wybierz plik jeszcze raz.`;
+  }
+  async function writeAutosave() {
+    if (!fsHandle) return;
+    try {
+      if (await fsHandle.queryPermission({ mode: "readwrite" }) !== "granted") { fsState = "prompt"; renderAutosave(); return; }
+      const w = await fsHandle.createWritable();
+      await w.write(JSON.stringify(state, null, 2));
+      await w.close();
+      fsState = "ok"; renderAutosave();
+    } catch { fsState = "error"; renderAutosave(); }
+  }
+  const scheduleAutosave = () => { if (fsHandle) { clearTimeout(fsTimer); fsTimer = setTimeout(writeAutosave, 1500); } }; // zbiorczo, nie przy każdym tyknięciu
+  onSaved = scheduleAutosave;
+  /** Włącza auto-zapis (gest użytkownika wymagany): zgoda na zapamiętany plik albo wybór nowego. true = działa. */
+  async function autosaveAction() {
+    try {
+      if (fsHandle && fsState === "prompt") { // można poprosić o zgodę bez wybierania pliku od nowa
+        if (await fsHandle.requestPermission({ mode: "readwrite" }) === "granted") { await writeAutosave(); renderAutosave(); return true; }
+      }
+      const picked = await showSaveFilePicker({ suggestedName: "liczmiczas-dane.json", types: [{ description: "JSON", accept: { "application/json": [".json"] } }] });
+      fsHandle = picked; fsState = "ok";
+      await fsStore("readwrite", (s) => s.put(picked, FS_KEY));
+      await writeAutosave();
+      toast(`Auto-zapis włączony – dane będą zapisywane do „${picked.name}”.`, "ok");
+    } catch { /* anulowano wybór pliku / odmowa zgody */ }
+    renderAutosave();
+    return fsState === "ok";
+  }
+  on("s-autosave", "click", autosaveAction);
+  on("s-autosave-off", "click", async () => {
+    fsHandle = null; fsState = "off"; clearTimeout(fsTimer);
+    try { await fsStore("readwrite", (s) => s.delete(FS_KEY)); } catch { /* bez IndexedDB trudno – uchwyt i tak nieużywany */ }
+    renderAutosave();
+  });
+  // okienko na starcie (jak dawniej przy imporcie): bez pliku – zaproponuj wybór; plik czeka na zgodę – zaproponuj wznowienie
+  on("autosave-pick", "click", async () => { if (await autosaveAction()) $("autosave-dialog").close(); });
+  on("autosave-later", "click", () => $("autosave-dialog").close());
+  (async () => { // po starcie: odtwórz uchwyt i sprawdź zgodę
+    try {
+      fsHandle = (await fsStore("readonly", (s) => s.get(FS_KEY))) || null;
+      if (fsHandle) fsState = (await fsHandle.queryPermission({ mode: "readwrite" })) === "granted" ? "ok" : "prompt";
+    } catch { fsHandle = null; }
+    renderAutosave();
+    if (fsState !== "ok") {
+      setText("autosave-dialog-text", fsState === "prompt"
+        ? `Auto-zapis do pliku „${fsHandle.name}” czeka na zgodę po restarcie przeglądarki. Kliknij „Zezwól”, żeby dane dalej zapisywały się na dysk (w dymku Chrome możesz zaznaczyć „Zezwalaj przy każdej wizycie”).`
+        : "Dane aplikacji żyją w przeglądarce i giną przy czyszczeniu jej danych. Wskaż plik JSON na dysku, a każda zmiana będzie zapisywana do niego automatycznie – po utracie danych wczytasz go przyciskiem Import w Ustawieniach.");
+      setText("autosave-pick", fsState === "prompt" ? "Zezwól" : "Wybierz plik…");
+      $("autosave-dialog").showModal();
+    }
+  })();
   on("export-open", "click", () => {
     const range = $("csv-range").options;
     range[1].textContent = `miesiąc ${selectedDate.slice(5, 7)}.${selectedDate.slice(0, 4)}`;
@@ -2873,7 +2952,8 @@
     const all = [...rows, ...fresh], anyEst = all.some((r) => r.est > 0), title = withTitle || fresh.length > 0;
     const CRLF = String.fromCharCode(13, 10), DQ = String.fromCharCode(34);
     const quote = (v) => (typeof v === "string" && v !== "" && !/^[0-9.]+$/.test(v) ? DQ + v.split(DQ).join(DQ + DQ) + DQ : String(v)); // tekst w cudzysłowie (przecinki, cudzysłowy w tytule)
-    const estCells = (r) => (anyEst ? (r.est > 0 ? [fmtAzure(r.est), fmtAzure(Math.max(0, r.est - (r.comb ?? r.total)))] : ["", ""]) : []);
+    // Remaining Work wypełniamy tylko nowym taskom (wymagane przy tworzeniu); istniejącym zostaje puste – pole bywa read-only
+    const estCells = (r) => (anyEst ? (r.est > 0 ? [fmtAzure(r.est), r.wi ? "" : fmtAzure(Math.max(0, r.est - (r.comb ?? r.total)))] : ["", ""]) : []);
     if (fresh.length) {
       /*
        * Import Azure Boards nie przyjmuje pustej komórki w kolumnie „Parent” („Parent link cannot be empty”), a istniejące taski

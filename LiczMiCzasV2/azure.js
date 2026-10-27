@@ -151,6 +151,7 @@ const Azure = (() => {
       ...(assignee ? [{ op: "add", path: `/fields/${F.assigned}`, value: assignee }] : []),
       ...(story.area ? [{ op: "add", path: `/fields/${F.area}`, value: story.area }] : []),
       ...(story.iteration ? [{ op: "add", path: `/fields/${F.iteration}`, value: story.iteration }] : []),
+      // Remaining Work tylko tutaj – przy tworzeniu Azure wymaga niepustej wartości; później pole bywa read-only i nie jest już dotykane
       ...(est ? [{ op: "add", path: `/fields/${F.est}`, value: round2(est) }, { op: "add", path: `/fields/${F.remaining}`, value: round2(Math.max(0, est - done)) }] : []),
       ...(done ? [{ op: "add", path: `/fields/${F.completed}`, value: round2(done) }] : []),
       { op: "add", path: "/relations/-", value: { rel: "System.LinkTypes.Hierarchy-Reverse", url: `${cfg.base}/_apis/wit/workItems/${story.id}` } },
@@ -165,15 +166,16 @@ const Azure = (() => {
   }
 
   /**
-   * Czas istniejącego taska – tak jak w pliku CSV: Completed Work = podana suma (nie przyrost), przy estymacie także Original
-   * Estimate i Remaining Work = estymata − wykonane. „test /rev” odrzuca zapis, gdy task zmienił się w międzyczasie.
+   * Czas istniejącego taska: Completed Work = podana suma (nie przyrost), przy estymacie także Original Estimate.
+   * Remaining Work NIE jest wysyłane – w procesie organizacji pole bywa tylko do odczytu (wypełnia się wyłącznie przy
+   * tworzeniu taska, bo tam Azure wymaga niepustej wartości). „test /rev” odrzuca zapis, gdy task zmienił się w międzyczasie.
    */
   async function setWork(cfg, taskId, { completedH, estimateH, title }) {
     const it = await call(cfg, `/_apis/wit/workitems/${taskId}?fields=System.Id&${API}`);
     const ops = [
       { op: "test", path: "/rev", value: it.rev },
       { op: "add", path: `/fields/${F.completed}`, value: round2(completedH) },
-      ...(estimateH ? [{ op: "add", path: `/fields/${F.est}`, value: round2(estimateH) }, { op: "add", path: `/fields/${F.remaining}`, value: round2(Math.max(0, estimateH - completedH)) }] : []),
+      ...(estimateH ? [{ op: "add", path: `/fields/${F.est}`, value: round2(estimateH) }] : []),
       ...(title ? [{ op: "add", path: `/fields/${F.title}`, value: title }] : []),
     ];
     await call(cfg, `/_apis/wit/workitems/${taskId}?${API}`, ops, "application/json-patch+json", "PATCH");
