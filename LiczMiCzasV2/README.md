@@ -6,7 +6,9 @@ w pełnej karcie (a gdy karta już jest – przełącza na nią). Dane są zapis
 organizacyjnym czyszczeniem danych przeglądarki chroni **Ustawienia → „Auto-zapis do pliku JSON”**: wskazany raz plik na dysku
 jest nadpisywany automatycznie przy każdej zmianie danych (File System Access), więc historia dni – także scrum, przerwy i inne
 wpisy, których nie ma w Azure – nie ginie; po utracie `localStorage` wczytujesz go przyciskiem Import. Gdy auto-zapis nie działa,
-**zaraz po starcie wyskakuje okienko**: bez wskazanego pliku proponuje jego wybór, a po restarcie przeglądarki – przycisk
+**zaraz po starcie wyskakuje okienko**: bez wskazanego pliku proponuje **„Utwórz nowy…”** albo **„Wczytaj istniejący…”**
+(wczytany plik zastępuje dane w aplikacji i od razu staje się plikiem auto-zapisu – tak wracasz do danych po czyszczeniu
+przeglądarki; „Utwórz nowy” na pliku z danymi LiczMiCzas też najpierw proponuje wczytanie zamiast nadpisania), a po restarcie przeglądarki – przycisk
 „Zezwól” na ponowną zgodę na zapis (w dymku Chrome można zaznaczyć „Zezwalaj przy każdej wizycie”, wtedy pytanie znika na
 stałe); „Później” zamyka okienko do następnego uruchomienia. Ręczna kopia JSON (Ustawienia / okno Eksport) działa jak dotąd.
 

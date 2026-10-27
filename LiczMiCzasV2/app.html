@@ -423,6 +423,7 @@
             <span class="muted small" id="s-autosave-status">Wyłączony – wskaż plik, a każda zmiana będzie zapisywana do niego automatycznie (dane przeżyją czyszczenie przeglądarki).</span>
           </div>
           <div class="actions">
+            <button type="button" class="btn" id="s-autosave-load" title="Wczytaj istniejący plik danych – jego zawartość zastąpi dane w aplikacji, a plik stanie się plikiem auto-zapisu">Wczytaj…</button>
             <button type="button" class="btn" id="s-autosave">Wybierz plik…</button>
             <button type="button" class="btn" id="s-autosave-off" hidden>Wyłącz</button>
           </div>
@@ -457,7 +458,8 @@
     <p class="muted" id="autosave-dialog-text"></p>
     <div class="actions">
       <button type="button" class="btn" id="autosave-later">Później</button>
-      <button type="button" class="btn primary" id="autosave-pick">Wybierz plik…</button>
+      <button type="button" class="btn" id="autosave-load">Wczytaj istniejący…</button>
+      <button type="button" class="btn primary" id="autosave-pick">Utwórz nowy…</button>
     </div>
   </dialog>
 

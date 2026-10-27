@@ -2470,13 +2470,48 @@
   }
   const scheduleAutosave = () => { if (fsHandle) { clearTimeout(fsTimer); fsTimer = setTimeout(writeAutosave, 1500); } }; // zbiorczo, nie przy każdym tyknięciu
   onSaved = scheduleAutosave;
-  /** Włącza auto-zapis (gest użytkownika wymagany): zgoda na zapamiętany plik albo wybór nowego. true = działa. */
+  const FS_TYPES = [{ description: "JSON", accept: { "application/json": [".json"] } }];
+  /** Wczytuje dane z pliku (zastępują bieżące) i podłącza go jako plik auto-zapisu. ask=false – bez pytania o zastąpienie. */
+  async function adoptAutosaveFile(handle, { ask = true } = {}) {
+    const parsed = JSON.parse(await (await handle.getFile()).text());
+    if (!parsed.days || typeof parsed.days !== "object") throw new Error("to nie jest plik danych LiczMiCzas");
+    if (ask && !confirm(`Wczytać dane z pliku „${handle.name}”? Bieżące dane w aplikacji zostaną zastąpione.`)) return false;
+    if (await handle.queryPermission({ mode: "readwrite" }) !== "granted" && await handle.requestPermission({ mode: "readwrite" }) !== "granted") throw new Error("brak zgody na zapis do pliku");
+    state = normalize(parsed);
+    closeStaleDays();
+    renderSettings();
+    fsHandle = handle; fsState = "ok";
+    await fsStore("readwrite", (s) => s.put(handle, FS_KEY));
+    commit();
+    renderAutosave();
+    toast(`Wczytano dane z „${handle.name}” – plik jest teraz nadpisywany automatycznie.`, "ok");
+    return true;
+  }
+  /** „Wczytaj istniejący…”: wybór pliku z danymi – wczytuje i włącza na nim auto-zapis. */
+  async function autosaveLoad() {
+    try {
+      const [h] = await showOpenFilePicker({ types: FS_TYPES });
+      return await adoptAutosaveFile(h);
+    } catch (err) { if (err?.name !== "AbortError") alert("Nie udało się wczytać pliku: " + (err.message || err)); return false; }
+  }
+  /** Włącza auto-zapis (gest użytkownika wymagany): zgoda na zapamiętany plik albo wybór/utworzenie pliku. true = działa. */
   async function autosaveAction() {
     try {
       if (fsHandle && fsState === "prompt") { // można poprosić o zgodę bez wybierania pliku od nowa
         if (await fsHandle.requestPermission({ mode: "readwrite" }) === "granted") { await writeAutosave(); renderAutosave(); return true; }
       }
-      const picked = await showSaveFilePicker({ suggestedName: "liczmiczas-dane.json", types: [{ description: "JSON", accept: { "application/json": [".json"] } }] });
+      const picked = await showSaveFilePicker({ suggestedName: "liczmiczas-dane.json", types: FS_TYPES });
+      // wskazany plik już zawiera dane LiczMiCzas? – nie nadpisuj po cichu, zaproponuj wczytanie
+      try {
+        const f = await picked.getFile();
+        if (f.size > 0) {
+          let parsed = null;
+          try { parsed = JSON.parse(await f.text()); } catch { /* nie-JSON – traktujemy jak pusty */ }
+          if (parsed?.days && typeof parsed.days === "object"
+            && confirm(`Plik „${picked.name}” już zawiera dane LiczMiCzas. Wczytać je do aplikacji (zastąpią bieżące)?\n\n„Anuluj” nadpisze plik bieżącymi danymi aplikacji.`))
+            return await adoptAutosaveFile(picked, { ask: false });
+        }
+      } catch { /* nie udało się podejrzeć zawartości – zapisujemy bieżące dane */ }
       fsHandle = picked; fsState = "ok";
       await fsStore("readwrite", (s) => s.put(picked, FS_KEY));
       await writeAutosave();
@@ -2486,13 +2521,15 @@
     return fsState === "ok";
   }
   on("s-autosave", "click", autosaveAction);
+  on("s-autosave-load", "click", autosaveLoad);
   on("s-autosave-off", "click", async () => {
     fsHandle = null; fsState = "off"; clearTimeout(fsTimer);
     try { await fsStore("readwrite", (s) => s.delete(FS_KEY)); } catch { /* bez IndexedDB trudno – uchwyt i tak nieużywany */ }
     renderAutosave();
   });
-  // okienko na starcie (jak dawniej przy imporcie): bez pliku – zaproponuj wybór; plik czeka na zgodę – zaproponuj wznowienie
+  // okienko na starcie (jak dawniej przy imporcie): bez pliku – utwórz nowy albo wczytaj istniejący; plik czeka na zgodę – wznowienie
   on("autosave-pick", "click", async () => { if (await autosaveAction()) $("autosave-dialog").close(); });
+  on("autosave-load", "click", async () => { if (await autosaveLoad()) $("autosave-dialog").close(); });
   on("autosave-later", "click", () => $("autosave-dialog").close());
   (async () => { // po starcie: odtwórz uchwyt i sprawdź zgodę
     try {
@@ -2503,8 +2540,9 @@
     if (fsState !== "ok") {
       setText("autosave-dialog-text", fsState === "prompt"
         ? `Auto-zapis do pliku „${fsHandle.name}” czeka na zgodę po restarcie przeglądarki. Kliknij „Zezwól”, żeby dane dalej zapisywały się na dysk (w dymku Chrome możesz zaznaczyć „Zezwalaj przy każdej wizycie”).`
-        : "Dane aplikacji żyją w przeglądarce i giną przy czyszczeniu jej danych. Wskaż plik JSON na dysku, a każda zmiana będzie zapisywana do niego automatycznie – po utracie danych wczytasz go przyciskiem Import w Ustawieniach.");
-      setText("autosave-pick", fsState === "prompt" ? "Zezwól" : "Wybierz plik…");
+        : "Dane aplikacji żyją w przeglądarce i giną przy czyszczeniu jej danych. Utwórz plik JSON auto-zapisu albo wczytaj istniejący (np. po czyszczeniu danych – jego zawartość zastąpi dane w aplikacji); każda zmiana będzie potem zapisywana do niego automatycznie.");
+      setText("autosave-pick", fsState === "prompt" ? "Zezwól" : "Utwórz nowy…");
+      $("autosave-load").hidden = fsState === "prompt"; // przy wznawianiu zgody nie ma czego wczytywać
       $("autosave-dialog").showModal();
     }
   })();
