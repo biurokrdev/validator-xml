@@ -1,5 +1,7 @@
 # LiczMiCzas v2 – wtyczka Chrome
 
+> Instrukcja dla użytkowników ze zrzutami ekranu: [docs/INSTRUKCJA.md](docs/INSTRUKCJA.md). Ten plik to opis techniczny.
+
 Timer dnia pracy i zadań z Azure Boards – ta sama aplikacja co `LiczMiCzas` (czysty HTML + CSS + JS, bez bibliotek i bez
 backendu), spakowana jako **wtyczka Chrome** z **logowaniem SSO do Azure DevOps**. Kliknięcie ikony wtyczki otwiera aplikację
 w pełnej karcie (a gdy karta już jest – przełącza na nią). Dane są zapisywane w `localStorage` strony wtyczki, a przed
@@ -50,13 +52,24 @@ zalogowanym do Azure DevOps w tym samym profilu Chrome; gdy sesja wygaśnie, poj
   masz jeszcze niewysłane taski, zostają do czasu wysyłki. Wybrany sprint i lista sprintów są zapamiętane – po starcie bez sieci
   belka działa z ostatnich danych, a wynik odświeżenia (albo błąd) pokazuje **powiadomienie u dołu strony** (znika po 10 s, najechanie
   wstrzymuje, X zamyka od razu; postęp „Pobieranie…” to jedno powiadomienie podmieniane wynikiem). Importu z pliku CSV w v2 nie ma.
+- **Stany tasków i User Story idą do Azure od razu:** „Rozpocznij” na tasku New ustawia mu Active (także w Azure – PATCH `System.State`,
+  nazwy stanów próbowane po kolei dla procesów Agile / Scrum / CMMI), a jego User Story w stanie New też przechodzi na Active (lokalnie
+  i w Azure; to samo, gdy wskażesz historyjkę New w formularzu albo w edycji). ✕ „Zamknij” wysyła Closed (z powodem Completed) / Done,
+  „Wróć” – Active; nowy task tworzony przez wysyłkę z naliczonym czasem dostaje Active, zamknięty – Closed. Wynik każdej zmiany stanu
+  to powiadomienie (błąd – czerwone). Przy pobraniu sprintu **stan z Azure jest źródłem prawdy**: task Active / Closed w Azure ma ten
+  stan na liście (dawniej task Active w Azure bez lokalnych wpisów pokazywał się jako New – stan wynikał tylko z użycia); task New w Azure
+  zachowuje stan lokalny. **Tagi** (System.Tags) tasków i historyjek są pobierane i widoczne w szczegółach taska (strzałka) i w nagłówku
+  kafla User Story; filtr nad listą szuka także po tagach.
 - **Synchronizacja tasków na żądanie** (jak samolocik w AsystentCzasu). Task jest **niezsynchronizowany**, gdy nie ma jeszcze numeru
   (nowy pod User Story – powstanie w Azure) albo gdy jego suma czasu różni się od ostatnio wysłanej (aplikacja pamięta wysłany czas).
+  **Trwający task** (czas wciąż rośnie) **nie wchodzi do wysyłki** ani do licznika – najpierw go zatrzymaj.
   Taki task ma na liście zadań **żółtą ikonę odświeżania** – klik wysyła tylko jego. Przy User Story w panelu jest samolocik z liczbą
   jej niezsynchronizowanych tasków – klik wysyła taski tej historyjki. Samolocik w **górnej belce** (z licznikiem) wysyła wszystkie.
   Każda wysyłka (także „Wyślij do Azure” w oknie eksportu) najpierw otwiera **okno przeglądu**: lista tasków do wysłania z numerem
   (albo „nowy” i historyjką), edytowalnym tytułem, czasem Completed Work (h:mm, obok podgląd w godzinach dziesiętnych) i estymatą
-  (puste = bez Original Estimate; Remaining Work nigdy nie dostaje wartości – nowy task ma wymagane 0). Kosz przy wierszu **usuwa task z wysyłki** – dostaje on znacznik „pomijany”
+  (puste = bez Original Estimate; Remaining Work nigdy nie dostaje wartości – nowy task ma wymagane 0). Czas w oknie to zaokrąglony
+  do minut podgląd – **nietknięte pole wysyła dokładne sekundy** (dawniej szła wartość zaokrąglona do minuty, stąd rozbieżności do 30 s);
+  poprawione pole wysyła wpisaną wartość. Kosz przy wierszu **usuwa task z wysyłki** – dostaje on znacznik „pomijany”
   i nie trafia do żadnej wysyłki (REST ani CSV), aż klikniesz **ikonę paczki** na tasku (lista User Story albo panel listy zadań),
   która przywraca go na listę wysyłki; dopiero **Wyślij** wysyła, „Anuluj” / Esc przerywa. Poprawki dotyczą tylko tej wysyłki – wpisy w aplikacji zostają, a task liczy się
   za zsynchronizowany względem czasu lokalnego. Wysyłka ustawia Completed Work na „Łącznie” (czas zanotowany w Azure + lokalny
@@ -64,7 +77,9 @@ zalogowanym do Azure DevOps w tym samym profilu Chrome; gdy sesja wygaśnie, poj
   u dołu strony; błędy per task – osobne powiadomienie (czerwone). Trwający task jest zawsze niezsynchronizowany (jego czas rośnie). Przy odświeżeniu sprintu wtyczka zapamiętuje też
   **Completed Work z Azure** każdego Twojego taska i wlicza go do pola **Łącznie** taska (czas zanotowany w Azure + lokalny
   jeszcze nie wysłany – jedna wartość zamiast kilku pól czasu). Wysyłka zapisuje w Completed Work właśnie to **Łącznie** – czas
-  dopisany w Boards (np. z innej maszyny) nie ginie, tylko sumuje się z lokalnym; sam inny czas w Azure nie czyni taska
+  dopisany w Boards (np. z innej maszyny) nie ginie, tylko sumuje się z lokalnym. Azure trzyma godziny do 0,01 h (36 s), dlatego
+  aplikacja pamięta też dokładne wysłane sekundy (`sentCompletedSec`) i dopóki wartość w Azure jest tą, którą sama wysłała, „Łącznie”
+  liczy od dokładnych sekund – bez tego odjeżdżało od czasu lokalnego o kilkadziesiąt sekund; sam inny czas w Azure nie czyni taska
   niezsynchronizowanym (niezsynchronizowany = lokalny czas inny niż ostatnio wysłany). Do Azure trafiają **tylko taski kategorii praca** –
   wpisy typu scrum, przerwa i inne nie są wysyłane (ani do pliku CSV), nie liczą się jako niezsynchronizowane i nie dostają ikony.
 - **Okno „Eksport” → blok Azure → „Wyślij do Azure”:** robi przez REST dokładnie to, co zrobiłby import pliku CSV z tego okna
@@ -189,8 +204,10 @@ stanem New pod tą historyjką (typ „zadanie”), numer dostanie w Azure przy 
 odświeżaniu listy. W kaflu są taski historyjki
 (także zamknięte): tytuł w pierwszej linii, pod nim tag typu, stan i osoba przypisana w Azure (nowy task bez numeru pokazuje
 Ciebie – przy wysyłce zostanie przypisany do Ciebie); ich czasy są domyślnie schowane – strzałka „pokaż / ukryj szczegóły” przy tasku rozwija wiersz
-„Estymata: 18:00 · Dziś: 00:04 · Łącznie: 02:04” (Łącznie = czas zanotowany w Azure + lokalny jeszcze nie wysłany – tylko te trzy
-wartości, bez dodatkowych pól czasu); rozwinięcie zostaje do przeładowania strony. Obok są same ikony (opisy w dymkach): ▶ Rozpocznij / Wznów / Wróć (zakłada
+„Estymata: 18:00 · Dziś: 00:04 · Łącznie: 02:04 2.07 h” (Łącznie = czas zanotowany w Azure + lokalny jeszcze nie wysłany, obok ten sam
+czas w jednostce Azure – godziny dziesiętnie; „Dziś” tylko, gdy jest większe od zera) oraz tagi taska z Azure; kafel historyjki ma
+przy „Łącznie” także godziny dziesiętne i swoje tagi. Rozwinięcie zostaje do przeładowania strony. Task **bez numeru Azure** (jeszcze
+nie wysłany) ma dodatkowo kosz – usuwa go z listy (tylko bez wpisów na osi czasu; z wpisami – komunikat, co zrobić). Obok są same ikony (opisy w dymkach): ▶ Rozpocznij / Wznów / Wróć (zakłada
 wpis dziś i od razu przełącza na zakładkę Taski z osią czasu na dzisiaj), ■ Zatrzymaj, ✕ Zamknij task (stan Closed; trwający jest
 najpierw zatrzymany), synchronizacja i edycja.
 **Przekroczona estymata** jest wyróżniona graficznie (lekkie czerwone tło, czerwona krawędź i czerwone wartości, bez opisów):

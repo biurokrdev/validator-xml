@@ -1099,3 +1099,8 @@ dialog.wide { width: min(1180px, 96vw); }
 
 .az-diff { color: var(--warn); } /* Completed Work w Azure inny niż czas lokalny */
 .entry-sub, .sum-info { overflow-wrap: anywhere; }
+/* tagi z Azure (User Story i taski) – małe etykiety w linii szczegółów; jednostka Azure obok czasu */
+.taglist { display: inline-flex; flex-wrap: wrap; gap: 4px; align-items: center; }
+.tag-chip { display: inline-block; padding: 0 6px; border-radius: 10px; font-size: 11px; line-height: 16px; background: var(--surface-2); border: 1px solid var(--border); color: var(--text-secondary); white-space: nowrap; }
+.az-h { font-size: 11px; color: var(--text-secondary); font-variant-numeric: tabular-nums; }
+.story-task.over-est .az-h, .story-card.over-est > .story-head .az-h { color: var(--danger); }

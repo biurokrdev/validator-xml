@@ -12,8 +12,10 @@ const Azure = (() => {
     title: "System.Title", state: "System.State", type: "System.WorkItemType", project: "System.TeamProject", area: "System.AreaPath",
     iteration: "System.IterationPath", parent: "System.Parent", assigned: "System.AssignedTo", reason: "System.Reason",
     est: "Microsoft.VSTS.Scheduling.OriginalEstimate", remaining: "Microsoft.VSTS.Scheduling.RemainingWork", completed: "Microsoft.VSTS.Scheduling.CompletedWork",
-    sp: "Microsoft.VSTS.Scheduling.StoryPoints", effort: "Microsoft.VSTS.Scheduling.Effort",
+    sp: "Microsoft.VSTS.Scheduling.StoryPoints", effort: "Microsoft.VSTS.Scheduling.Effort", tags: "System.Tags",
   };
+  /** „a; b; c” z pola System.Tags → ["a", "b", "c"]. */
+  const tagList = (v) => String(v || "").split(";").map((t) => t.trim()).filter(Boolean);
   const round2 = (h) => Math.round(h * 100) / 100;
 
   /** Adres organizacji → { base, org, project }. Przyjmuje dev.azure.com/org[/projekt/...] i org.visualstudio.com[/projekt/...]. */
@@ -102,7 +104,7 @@ const Azure = (() => {
   const mapStory = (cfg, it) => {
     const f = it.fields || {}, project = f[F.project] || cfg.project || "";
     return { id: it.id, title: f[F.title] || "", state: f[F.state] || "", type: f[F.type] || "User Story", project, area: f[F.area] || "", iteration: f[F.iteration] || "",
-      assigned: person(f[F.assigned]), storyPoints: f[F.sp] ?? f[F.effort] ?? null, url: itemUrl(cfg, project, it.id) };
+      assigned: person(f[F.assigned]), storyPoints: f[F.sp] ?? f[F.effort] ?? null, tags: tagList(f[F.tags]), url: itemUrl(cfg, project, it.id) };
   };
   /** Wszystkie User Story / PBI ze sprintu (bez Removed) – także cudze: pod każdą można założyć task. */
   async function sprintStories(cfg, iterationPath) {
@@ -120,12 +122,12 @@ const Azure = (() => {
   async function sprintTasks(cfg, iterationPath) {
     const ids = await queryIds(cfg, `[System.WorkItemType] = 'Task' AND [System.AssignedTo] = @Me AND [System.IterationPath] UNDER '${wiqlText(iterationPath)}' AND [System.State] <> 'Removed'`);
     if (!ids.length) return [];
-    const items = await fetchItems(cfg, ids, ["System.Id", F.title, F.state, F.project, F.parent, F.area, F.iteration, F.assigned, F.est, F.remaining, F.completed]);
+    const items = await fetchItems(cfg, ids, ["System.Id", F.title, F.state, F.project, F.parent, F.area, F.iteration, F.assigned, F.est, F.remaining, F.completed, F.tags]);
     const byId = new Map(items.map((it) => [it.id, it]));
     return ids.map((id) => byId.get(id)).filter(Boolean).map((it) => {
       const f = it.fields || {}, project = f[F.project] || cfg.project || "";
       return { id: it.id, title: f[F.title] || "", state: f[F.state] || "", project, area: f[F.area] || "", iteration: f[F.iteration] || "",
-        assigned: person(f[F.assigned]), estimateH: f[F.est] ?? null, remainingH: f[F.remaining] ?? null, completedH: f[F.completed] ?? null, parentId: f[F.parent] || null, url: itemUrl(cfg, project, it.id) };
+        assigned: person(f[F.assigned]), estimateH: f[F.est] ?? null, remainingH: f[F.remaining] ?? null, completedH: f[F.completed] ?? null, parentId: f[F.parent] || null, tags: tagList(f[F.tags]), url: itemUrl(cfg, project, it.id) };
     });
   }
 
@@ -144,7 +146,7 @@ const Azure = (() => {
    * wymagane niepuste – dlatego pierwsza próba idzie z 0 (nic nie szacujemy), a gdy Azure odrzuci właśnie przez to pole
    * (reguła read-only działa też na API), druga próba idzie w ogóle bez niego. Przy aktualizacjach pole nie jest nigdy dotykane.
    */
-  async function createTask(cfg, story, { title, assignee, estimateH, completedH, closed }) {
+  async function createTask(cfg, story, { title, assignee, estimateH, completedH, closed, active }) {
     const project = story.project || cfg.project;
     if (!project) throw new Error("Nie wiem, w którym projekcie utworzyć task – ustaw projekt w ustawieniach (Azure DevOps).");
     const est = estimateH || 0, done = completedH || 0;
@@ -164,12 +166,24 @@ const Azure = (() => {
       if (err instanceof AuthError || !/remaining/i.test(err?.message || "")) throw err;
       it = await create(false); // odrzucone przez Remaining Work (pole read-only) – jeszcze raz bez niego
     }
-    if (closed) {
-      const patch = (state, reason) => call(cfg, `/_apis/wit/workitems/${it.id}?${API}`,
-        [{ op: "add", path: `/fields/${F.state}`, value: state }, ...(reason ? [{ op: "add", path: `/fields/${F.reason}`, value: reason }] : [])], "application/json-patch+json", "PATCH");
-      try { await patch("Closed", "Completed"); } catch (err) { if (err instanceof AuthError) throw err; await patch("Done"); }
-    }
+    // stan: zamknięty w aplikacji → Closed / Done; z naliczonym czasem (w pracy) → Active / In Progress; inaczej zostaje New
+    if (closed) await setState(cfg, it.id, "closed"); else if (active) await setState(cfg, it.id, "active");
     return { id: it.id, url: itemUrl(cfg, project, it.id) };
+  }
+
+  // Nazwy stanów zależą od procesu (Agile / Scrum / CMMI) – próbujemy po kolei, aż Azure przyjmie; Closed w Agile wymaga powodu
+  const STATE_CANDIDATES = { active: [["Active"], ["In Progress"], ["Doing"], ["Committed"]], closed: [["Closed", "Completed"], ["Done"], ["Closed"]] };
+  /** Stan elementu (task albo User Story): kind = "active" | "closed". Błąd dopiero, gdy żadna nazwa stanu procesu nie przejdzie. */
+  async function setState(cfg, id, kind) {
+    let last = null;
+    for (const [state, reason] of STATE_CANDIDATES[kind] || []) {
+      try {
+        await call(cfg, `/_apis/wit/workitems/${id}?${API}`,
+          [{ op: "add", path: `/fields/${F.state}`, value: state }, ...(reason ? [{ op: "add", path: `/fields/${F.reason}`, value: reason }] : [])], "application/json-patch+json", "PATCH");
+        return state;
+      } catch (err) { if (err instanceof AuthError) throw err; last = err; }
+    }
+    throw last || new Error("Nieznany stan");
   }
 
   /**
@@ -198,17 +212,17 @@ const Azure = (() => {
       { id: "m3", name: "Sprint 23", path: "Projekt\\Sprint 23", timeFrame: "current", start: day(-14), finish: day(-1) },
       { id: "m4", name: "Sprint 24", path: "Projekt\\Sprint 24", timeFrame: "future", start: day(0), finish: day(13) },
     ];
-    const us = (id, title, state, sp, iter, assigned) => ({ id, title, state, type: "User Story", project: "Projekt", area: "Projekt", iteration: iter, assigned, storyPoints: sp, url: "#" });
-    const tk = (id, title, state, est, parentId, iter) => ({ id, title, state, project: "Projekt", area: "Projekt", iteration: iter, estimateH: est, remainingH: null, completedH: null, parentId, url: "#" });
+    const us = (id, title, state, sp, iter, assigned, tags = []) => ({ id, title, state, type: "User Story", project: "Projekt", area: "Projekt", iteration: iter, assigned, storyPoints: sp, tags, url: "#" });
+    const tk = (id, title, state, est, parentId, iter, tags = []) => ({ id, title, state, project: "Projekt", area: "Projekt", iteration: iter, estimateH: est, remainingH: null, completedH: null, parentId, tags, url: "#" });
     const stories = {
       "Projekt\\Sprint 21": [us(601, "Logowanie SSO w portalu", "Closed", 5, "Projekt\\Sprint 21", "Jan Kowalski")],
       "Projekt\\Sprint 22": [us(611, "Raport miesięczny – eksport XLSX", "Closed", 8, "Projekt\\Sprint 22", "Jan Kowalski"), us(612, "Walidacja XML zamówień", "Active", 3, "Projekt\\Sprint 22", "Anna Nowak")],
-      "Projekt\\Sprint 23": [us(701, "Import parametryzacji z pliku", "Active", 8, "Projekt\\Sprint 23", "Jan Kowalski"), us(702, "Powiadomienia e-mail o błędach", "New", 3, "Projekt\\Sprint 23", "Jan Kowalski"), us(703, "Panel administratora – role", "Active", 5, "Projekt\\Sprint 23", "Anna Nowak")],
+      "Projekt\\Sprint 23": [us(701, "Import parametryzacji z pliku", "Active", 8, "Projekt\\Sprint 23", "Jan Kowalski", ["import", "backend"]), us(702, "Powiadomienia e-mail o błędach", "New", 3, "Projekt\\Sprint 23", "Jan Kowalski", ["notyfikacje"]), us(703, "Panel administratora – role", "Active", 5, "Projekt\\Sprint 23", "Anna Nowak", ["admin", "UI"])],
     };
     const tasks = {
       "Projekt\\Sprint 21": [tk(6011, "Konfiguracja Entra ID", "Closed", 4, 601, "Projekt\\Sprint 21")],
       "Projekt\\Sprint 22": [tk(6111, "Generator arkusza", "Closed", 6, 611, "Projekt\\Sprint 22"), tk(6121, "Schemat XSD zamówienia", "Active", 3, 612, "Projekt\\Sprint 22")],
-      "Projekt\\Sprint 23": [{ ...tk(7011, "Parser pliku parametrów", "Active", 6, 701, "Projekt\\Sprint 23"), completedH: 1.5 }, tk(7012, "Walidacja i komunikaty błędów", "New", 4, 701, "Projekt\\Sprint 23"), tk(7013, "Testy integracyjne importu", "New", 3, 701, "Projekt\\Sprint 23"), tk(7021, "Szablon wiadomości", "New", 2, 702, "Projekt\\Sprint 23"), tk(6122, "Poprawki po testach walidacji", "Active", 2, 612, "Projekt\\Sprint 23")],
+      "Projekt\\Sprint 23": [{ ...tk(7011, "Parser pliku parametrów", "Active", 6, 701, "Projekt\\Sprint 23", ["backend"]), completedH: 1.5 }, tk(7012, "Walidacja i komunikaty błędów", "New", 4, 701, "Projekt\\Sprint 23", ["backend", "walidacja"]), tk(7013, "Testy integracyjne importu", "New", 3, 701, "Projekt\\Sprint 23"), tk(7021, "Szablon wiadomości", "New", 2, 702, "Projekt\\Sprint 23"), tk(6122, "Poprawki po testach walidacji", "Active", 2, 612, "Projekt\\Sprint 23", ["walidacja"])],
     };
     const nextId = () => { let n = 0; try { n = Number(localStorage.getItem("liczmiczas.mockNextId")) || 9001; localStorage.setItem("liczmiczas.mockNextId", String(n + 1)); } catch { n = 9001 + Math.floor(Math.random() * 1000); } return n; };
     return {
@@ -223,9 +237,10 @@ const Azure = (() => {
         return [...(tasks[p] || []).map((t) => ({ id: t.id, parentId: t.parentId, completedH: t.completedH ?? (t.state === "Closed" ? t.estimateH : null) })), ...(extra[p] || [])]; },
       createTask: async (cfg, story, { title }) => { await delay(400); const id = nextId(); console.info("[MOCK] createTask", story.id, title, "→ #" + id); return { id, url: "#" }; },
       setWork: async (cfg, id, w) => { await delay(250); console.info("[MOCK] setWork", id, w); },
+      setState: async (cfg, id, kind) => { await delay(150); console.info("[MOCK] setState", id, kind); return kind === "closed" ? "Closed" : "Active"; },
     };
   })();
 
-  const Real = { configFrom, me, iterations, sprintStories, storiesByIds, sprintTasks, sprintWork, createTask, setWork, AuthError };
+  const Real = { configFrom, me, iterations, sprintStories, storiesByIds, sprintTasks, sprintWork, createTask, setWork, setState, AuthError };
   return MOCK ? Mock : Real;
 })();

@@ -166,15 +166,29 @@
   const azureH = (sec) => (Math.round(sec / 36) / 100).toFixed(2); // sekundy → godziny dziesiętnie „0.07” (jednostka Azure, do 0,01 h)
   const entryDetails = new Set(); // id wpisów z rozwiniętymi szczegółami (estymata / dziś / łącznie / Azure) na osi czasu
   // karta zadania: estymata, czas dziś, łącznie ze wszystkich dni i ten sam czas łączny w godzinach dziesiętnych (tak trafia do Azure jako Completed Work)
-  /** „Łącznie” taska: czas zanotowany w Azure (Completed Work z ostatniego pobrania) + lokalny jeszcze nie wysłany (ponad ostatnio wysłany); bez danych z Azure – czas lokalny. */
-  const combinedSec = (entry, totalSec) => { const az = entry?.azureCompletedH; if (az == null || isNaN(Number(az))) return totalSec; return Math.round(Number(az) * H) + Math.max(0, totalSec - (entry.sentSec ?? 0)); };
+  const hoursOf = (sec) => Math.round(sec / 36) / 100; // sekundy → godziny dziesiętnie (0,01 h) – jednostka Completed Work w Azure
+  /**
+   * „Łącznie” taska: czas zanotowany w Azure + lokalny jeszcze nie wysłany (ponad ostatnio wysłany); bez danych z Azure – czas lokalny.
+   * Azure trzyma godziny do 0,01 h (36 s), więc dopóki wartość w Azure jest tą, którą sami wysłaliśmy, bazą są dokładne wysłane
+   * sekundy (sentCompletedSec) – inaczej „Łącznie” odjeżdżało od czasu lokalnego o kilkadziesiąt sekund.
+   */
+  const combinedSec = (entry, totalSec) => {
+    const az = entry?.azureCompletedH;
+    if (az == null || isNaN(Number(az))) return totalSec;
+    const exact = entry.sentCompletedSec;
+    const base = exact != null && hoursOf(exact) === Number(az) ? exact : Math.round(Number(az) * H);
+    return base + Math.max(0, totalSec - (entry.sentSec ?? 0));
+  };
   const taskInfo = (daySec, totalSec, estSec, entry = null) =>
-    `Estymata: ${estSec ? fmtHM2(estSec) : "—"} · Dziś: ${fmtHM2(daySec)} · Łącznie: ${fmtHM2(combinedSec(entry, totalSec))}`;
+    `Estymata: ${estSec ? fmtHM2(estSec) : "—"} · Dziś: ${fmtHM2(daySec)} · Łącznie: ${fmtHM2(combinedSec(entry, totalSec))}${entry?.tags?.length ? ` · Tagi: ${esc(entry.tags.join(", "))}` : ""}`;
   // ---------- Rejestr zadań (lista w panelu) ----------
   //  state.backlog[klucz] = { wi, title, typeId, type, estimateH, status: "new"|"active"|"closed" }
   //  Zadania dnia (day.tasks) łączą się z rejestrem po kluczu: ID Azure, a bez ID – tytuł.
   const TASK_STATES = { new: "New", active: "Active", closed: "Closed" };
-  const activateStory = (id) => { const s = id && state.stories[id]; if (s && s.state !== "Active") s.state = "Active"; };
+  // stany z Azure (Agile / Scrum / Basic / CMMI) → trzy stany listy
+  const AZURE_STATE = { new: "new", "to do": "new", proposed: "new", active: "active", "in progress": "active", doing: "active", committed: "active", resolved: "active", closed: "closed", done: "closed", removed: "closed" };
+  /** User Story w stanie New przechodzi na Active (lokalnie i w Azure) – gdy pod nią powstaje / rusza task. Innych stanów nie rusza. */
+  const activateStory = (id) => { const s = id && state.stories[id]; if (s && (AZURE_STATE[(s.state || "").toLowerCase()] || "new") === "new") { s.state = "Active"; pushState(`User Story #${s.id}`, s.id, "active"); } };
   const storyLabel = (id) => { const s = state.stories[id]; return s ? `#${s.id} ${s.title}` : `#${id}`; };
   /** Zamknięta User Story, pod którą jest zadanie (klucz z listy) – na takiej nie wolno wznawiać ani zakładać tasków; inaczej null. */
   const closedStoryOf = (key) => { const e = state.backlog[key], s = e?.parentId && state.stories[e.parentId]; return s && (AZURE_STATE[(s.state || "").toLowerCase()] || "new") === "closed" ? s : null; };
@@ -210,8 +224,8 @@
       if (t.parentId) entry.parentId = t.parentId;
       if (used) usedKeys.add(key);
     }
-    // stan wynika z użycia: New = jeszcze bez wpisów, Active = ma wpisy; Closed zostaje do „Wróć” / „Wznów”
-    for (const [key, e] of Object.entries(state.backlog)) if (e.status !== "closed") e.status = usedKeys.has(key) ? "active" : "new";
+    // stan: Closed zostaje do „Wróć” / „Wznów”; Active = ma wpisy lokalnie ALBO jest Active w Azure (azureState z pobrania); New = reszta
+    for (const [key, e] of Object.entries(state.backlog)) if (e.status !== "closed") e.status = usedKeys.has(key) || (AZURE_STATE[(e.azureState || "").toLowerCase()] || "new") === "active" ? "active" : "new";
   }
   /** Zadanie z rejestru jako zadanie dzisiejszego dnia (istniejące albo nowe) – do wznowienia z panelu. */
   function todayTaskFor(key) {
@@ -224,6 +238,8 @@
     }
     return task;
   }
+  /** Klucz zadania, na którym właśnie liczy się czas ("" – trwa przerwa albo nic). */
+  const runningTaskKey = () => { const day = todayDay(), open = day && openSegment(day); return open?.kind === "task" ? taskKey(findTask(day, open.taskId) || {}) : ""; };
   /** Sekundy zadania ze wszystkich dni + data ostatniej pracy (do sortowania i opisu na liście). */
   function keyUsage(key, now) {
     let sec = 0, last = 0, entries = 0;
@@ -333,11 +349,25 @@
     // rozpoczęcie pracy nad zadaniem przywraca je na listę (New / Closed → Active); jego User Story w stanie New też przechodzi na Active
     const started = findTask(day, taskId), entry = started && state.backlog[taskKey(started)];
     if (entry) {
-      entry.status = "active";
-      const ps = entry.parentId && state.stories[entry.parentId]; // tylko New → Active; innych stanów historyjki nie ruszamy
-      if (ps && (ps.state || "").toLowerCase() === "new") ps.state = "Active";
+      setTaskStatus(taskKey(started), "active");
+      activateStory(entry.parentId); // User Story New → Active (także w Azure)
     }
     commit();
+  }
+  /** Zmiana stanu taska na liście; task z numerem Azure dostaje ten sam stan także w Azure (w tle). Stan New nie jest wysyłany. */
+  function setTaskStatus(key, status) {
+    const e = state.backlog[key];
+    if (!e || e.status === status) return;
+    e.status = status;
+    if (e.wi && status !== "new") { e.azureState = status === "closed" ? "Closed" : "Active"; pushState(`#${e.wi}`, e.wi, status); }
+  }
+  /** Stan elementu w Azure (task albo User Story) w tle: kind "active" | "closed"; wynik i błąd jako powiadomienie. */
+  function pushState(label, id, kind) {
+    const cfg = safeCfg();
+    if (!cfg) return;
+    Azure.setState(cfg, id, kind)
+      .then((st) => toast(`${label}: stan ${st} zapisany w Azure.`, "ok"))
+      .catch((err) => { azureFail(err); toast(`${label}: nie udało się zmienić stanu w Azure – ${err.message || err}`, "error"); });
   }
   /** Zatrzymuje zadanie – czas leci dalej jako przerwa. */
   /** „Zakończ” na karcie: zadanie dostaje stan Closed (znika z listy zadań), a jeśli właśnie trwa – zatrzymuje się i zaczyna przerwa. */
@@ -346,7 +376,7 @@
     if (!task) return;
     const key = taskKey(task);
     if (!state.backlog[key]) syncBacklog();
-    if (state.backlog[key]) state.backlog[key].status = "closed";
+    setTaskStatus(key, "closed");
     if (seg.end === null && day === todayDay()) stopTask(); else commit();
   }
   function stopTask() {
@@ -414,7 +444,7 @@
   let eventsOpen = false;  // rozwinięcie „Zdarzenia dnia” przeżywa odświeżanie co sekundę
   let lastSummaryHtml = "";
 
-  const taskMatches = (task, q) => !q || (task.wi || "").toLowerCase().includes(q) || (task.title || "").toLowerCase().includes(q);
+  const taskMatches = (task, q) => !q || (task.wi || "").toLowerCase().includes(q) || (task.title || "").toLowerCase().includes(q) || (task.tags || []).some((t) => t.toLowerCase().includes(q));
   const normQuery = () => searchQuery.trim().toLowerCase().replace(/^#/, "");
 
   function renderClock() {
@@ -727,6 +757,7 @@
     const day = todayDay(), now = Date.now(), q = normQuery(), pending = azurePending(now); // zawsze dzisiejszy dzień
     const open = day ? openSegment(day) : null, runningKey = open?.kind === "task" ? taskKey(findTask(day, open.taskId) || {}) : "";
     const f2 = fmtHM2;
+    const tagChips = (tags) => (tags?.length ? `<span class="taglist" title="Tagi w Azure">${tags.map((t) => `<span class="tag-chip">${esc(t)}</span>`).join("")}</span>` : "");
     const daySec = new Map();
     for (const t of day?.tasks || []) { const k = taskKey(t); daySec.set(k, (daySec.get(k) || 0) + taskSecondsInDay(day, t.id, now)); }
     const row = (key, e) => ({ key, e, daySec: daySec.get(key) || 0, total: keyUsage(key, now).sec, running: key === runningKey });
@@ -746,13 +777,14 @@
             <div class="st-main">
               <div class="st-title">${wiHtml}<span>${esc(taskTitle(e))}</span></div>
               <div class="st-tags"><span class="badge ${base}">${esc(type ? type.name : BASES[base])}</span><span class="state-label ${e.status}" title="Stan zadania">${TASK_STATES[e.status]}</span>${(e.assigned || S().azureUserName || S().azureUser) ? `<span class="st-assigned" title="Przypisany do zadania${e.assigned ? "" : " (nowy task – przy wysyłce zostanie przypisany do Ciebie)"}">${esc(e.assigned || S().azureUserName || S().azureUser)}</span>` : ""}</div>
-              <div class="st-meta" ${storyDetails.has(key) ? "" : "hidden"}><span title="Estymata zadania (Original Estimate)">Estymata: <b>${e.estimateH ? f2(e.estimateH * H) : "—"}</b></span>${dSec ? `<span title="Czas dziś">Dziś: <b>${f2(dSec)}</b></span>` : ""}<span title="Czas zanotowany w Azure (Completed Work) + lokalny jeszcze nie wysłany">Łącznie: <b>${f2(combinedSec(e, total))}</b></span></div>
+              <div class="st-meta" ${storyDetails.has(key) ? "" : "hidden"}><span title="Estymata zadania (Original Estimate)">Estymata: <b>${e.estimateH ? f2(e.estimateH * H) : "—"}</b></span>${dSec ? `<span title="Czas dziś">Dziś: <b>${f2(dSec)}</b></span>` : ""}<span title="Czas zanotowany w Azure (Completed Work) + lokalny jeszcze nie wysłany; obok w jednostce Azure (godziny dziesiętnie)">Łącznie: <b>${f2(combinedSec(e, total))}</b> <span class="az-h">${azureH(combinedSec(e, total))} h</span></span>${tagChips(e.tags)}</div>
             </div>
             <div class="st-actions">
               <button type="button" class="btn entry-btn details ${storyDetails.has(key) ? "open" : ""}" data-act="details" aria-expanded="${storyDetails.has(key)}" title="${storyDetails.has(key) ? "Ukryj szczegóły (czas)" : "Pokaż szczegóły: estymata, czas dziś, łącznie"}" aria-label="Pokaż / ukryj szczegóły">${ICON.chevron}</button>
               ${e.skipAzure ? `<button type="button" class="btn entry-btn skip-az" data-act="unskip" title="Task pominięty w wysyłkach do Azure (usunięty w oknie wysyłki) – kliknij, żeby wrócił na listę wysyłki" aria-label="Przywróć task do wysyłki do Azure">${ICON.box}</button>` : ""}
               ${pending.has(key) ? `<button type="button" class="btn entry-btn sync" data-act="push" title="${esc(pendingTitle(pending.get(key)))}" aria-label="Wyślij ten task do Azure">${ICON.sync}</button>` : ""}
               <button type="button" class="btn entry-btn edit" data-act="edit" title="Edytuj zadanie (Task, tytuł, typ, estymata, User Story)" aria-label="Edytuj zadanie">${ICON.edit}</button>
+              ${!e.wi ? `<button type="button" class="btn entry-btn delete" data-act="remove" title="Usuń task z listy – nie ma go jeszcze w Azure, więc nic tam nie zostaje" aria-label="Usuń task">${ICON.trash}</button>` : ""}
               ${closeBtn}
               ${main}
             </div>
@@ -760,7 +792,7 @@
     };
     const entries = Object.entries(state.backlog), pendOf = (id) => [...pending.keys()].filter((k) => state.backlog[k]?.parentId === id).length;
     const closedStory = (s) => (AZURE_STATE[(s.state || "").toLowerCase()] || "new") === "closed";
-    const storyMatch = (s) => !q || String(s.id).includes(q) || (s.title || "").toLowerCase().includes(q);
+    const storyMatch = (s) => !q || String(s.id).includes(q) || (s.title || "").toLowerCase().includes(q) || (s.tags || []).some((t) => t.toLowerCase().includes(q));
     const stories = Object.values(state.stories).sort((a, b) => closedStory(a) - closedStory(b) || (a.title || "").localeCompare(b.title || ""));
     const cards = [];
     for (const s of stories) {
@@ -788,9 +820,10 @@
                 <span class="state-label ${closed ? "closed" : "active"}" title="Stan User Story w Azure">${esc(s.state || "—")}</span>
                 <span title="${esc(estTitle)}">Estymata: <b>${estShown}</b></span>
                 ${sumDay ? `<span class="story-total" title="Czas tasków tej historyjki dziś">${ICON.clock}Dziś: <b>${f2(sumDay)}</b></span>` : ""}
-                <span title="Czas tasków tej historyjki łącznie: zanotowany w Azure (wszystkie taski, także cudze) + lokalny jeszcze nie wysłany">Łącznie: <b>${f2(sumTotal)}</b></span>
+                <span title="Czas tasków tej historyjki łącznie: zanotowany w Azure (wszystkie taski, także cudze) + lokalny jeszcze nie wysłany; obok w jednostce Azure (godziny dziesiętnie)">Łącznie: <b>${f2(sumTotal)}</b> <span class="az-h">${azureH(sumTotal)} h</span></span>
                 <span>${plural(rows.length, "task", "taski", "tasków")}</span>
                 ${s.assigned ? `<span title="Przypisana do">${esc(s.assigned)}</span>` : ""}
+                ${tagChips(s.tags)}
               </div>
             </div>
             <div class="story-btns">
@@ -864,8 +897,8 @@
     if (act === "details") { if (storyDetails.has(key)) storyDetails.delete(key); else storyDetails.add(key); lastStoryHtml = ""; renderStoryView(); }
     else if (act === "stop") stopTask();
     else if (act === "close") { // zamknięcie taska z kafla: stan Closed; trwający – najpierw zatrzymany (zaczyna się przerwa)
-      const wasRunning = taskKey(findTask(todayDay() || {}, (todayDay() && openSegment(todayDay()))?.taskId) || {}) === key && !!openSegment(todayDay());
-      entry.status = "closed";
+      const wasRunning = runningTaskKey() === key;
+      setTaskStatus(key, "closed");
       if (wasRunning) stopTask(); else commit();
     }
     else if (act === "resume" || act === "reopen") { // Wznów / Wróć: nowy wpis dziś i od razu zakładka Taski (oś czasu z trwającym wpisem)
@@ -879,6 +912,16 @@
     else if (act === "edit") openBacklogEdit(key);
     else if (act === "push") pushNow((k) => k === key, `task „${taskTitle(entry)}”`);
     else if (act === "unskip") { delete entry.skipAzure; commit(); toast(`Task „${taskTitle(entry)}” wraca na listę wysyłki do Azure.`, "ok"); }
+    else if (act === "remove") { // tylko task bez numeru – w Azure jeszcze go nie ma; z wpisami na osi czasu nie da się usunąć (zginąłby czas)
+      if (entry.wi) return;
+      const used = keyUsage(key, Date.now());
+      if (used.entries) { toast(`Task „${taskTitle(entry)}” ma ${plural(used.entries, "wpis", "wpisy", "wpisów")} na osi czasu – usuń je koszem na karcie albo przypisz ołówkiem do innego taska; wtedy zniknie z listy.`, "error"); return; }
+      if (!confirm(`Usunąć task „${taskTitle(entry)}” z listy?`)) return;
+      for (const d of Object.values(state.days)) d.tasks = d.tasks.filter((t) => taskKey(t) !== key); // zadanie dnia bez wpisów też – inaczej wróciłoby przy zapisie
+      delete state.backlog[key];
+      commit();
+      toast(`Usunięto task „${taskTitle(entry)}”.`, "ok");
+    }
   });
   /** Pole komentarza ma tyle wysokości, ile zajmuje tekst (długi komentarz zawija się zamiast chować za krawędzią). */
   function fitComment(el) { el.style.height = "auto"; el.style.height = `${Math.max(26, el.scrollHeight + 2)}px`; }
@@ -996,7 +1039,7 @@
       return {
         no: i + 1, id: task.wi || "", idLabel: task.wi ? `#${task.wi}` : "Brak ID", url: workItemUrl(task.wi),
         title: (task.title || "").trim(), displayTitle: taskTitle(task), type: baseOf(task), typeName: typeLabel(task),
-        daySec, totalSec, estSec, estStr: estSec ? fmtHM(estSec) : "", parent: task.parentId ? storyLabel(task.parentId) : "",
+        daySec, totalSec, estSec, estStr: estSec ? fmtHM(estSec) : "", parent: task.parentId ? storyLabel(task.parentId) : "", entry: state.backlog[taskKey(task)] || null,
         timeStr: mode === "total" ? fmtHM(totalSec) : mode === "both" ? `${fmtHM(daySec)} (łącznie ${fmtHM(totalSec)})` : fmtHM(daySec),
         overEst: estSec ? totalSec > estSec : false, // zawsze czas łączny względem estymaty
         running: segs.some((s) => s.end === null),
@@ -1075,7 +1118,7 @@
           <span class="sum-no">${r.no}</span>
           <div class="sum-main">
             <div class="sum-title-line">${idHtml}<span class="sum-title">${esc(title)}</span></div>
-            <div class="sum-info">${taskInfo(r.daySec, r.totalSec, r.estSec)}</div>
+            <div class="sum-info">${taskInfo(r.daySec, r.totalSec, r.estSec, r.entry)}</div>
             ${r.parent ? `<div class="sum-parent" title="User Story – rodzic w Azure">↳ ${esc(r.parent)}</div>` : ""}
             ${rowMeta ? `<div class="sum-meta">${rowMeta}</div>` : ""}
           </div>
@@ -1576,9 +1619,8 @@
     if (!btn || !state.backlog[key]) return;
     if (btn.dataset.act === "resume") { const cs = closedStoryOf(key); if (cs) { toast(closedStoryMsg(cs), "error"); return; } startTask(todayTaskFor(key).id); }
     else if (btn.dataset.act === "close") { // zamknięcie z panelu: stan Closed; trwające zadanie jest najpierw zatrzymywane (zaczyna się przerwa)
-      const day = todayDay(), open = day && openSegment(day);
-      const wasRunning = !!open && open.kind === "task" && taskKey(findTask(day, open.taskId) || {}) === key;
-      state.backlog[key].status = "closed";
+      const wasRunning = runningTaskKey() === key;
+      setTaskStatus(key, "closed");
       if (wasRunning) stopTask(); else commit();
     }
     else if (btn.dataset.act === "edit") openBacklogEdit(key);
@@ -1586,7 +1628,6 @@
     else if (btn.dataset.act === "unskip") { delete state.backlog[key].skipAzure; commit(); toast(`Task „${taskTitle(state.backlog[key])}” wraca na listę wysyłki do Azure.`, "ok"); }
     else if (btn.dataset.act === "remove" && !keyUsage(key, Date.now()).entries && confirm(`Usunąć z listy zadanie „${taskTitle(state.backlog[key])}”?`)) { delete state.backlog[key]; commit(); }
   });
-  const AZURE_STATE = { new: "new", "to do": "new", proposed: "new", active: "active", "in progress": "active", doing: "active", committed: "active", resolved: "active", closed: "closed", done: "closed", removed: "closed" };
   // edycja zadania z listy: zmiana dotyczy wpisu w rejestrze i wszystkich wpisów tego zadania w każdym dniu
   let editingBacklogKey = null;
   function openBacklogEdit(key) {
@@ -1617,7 +1658,10 @@
     if (newKey !== oldKey && state.backlog[newKey]) return fail(`Na liście jest już zadanie „${taskTitle(state.backlog[newKey])}” z takim Task (Azure) / tytułem.`, wi ? "b-wi" : "b-title");
     for (const d of Object.values(state.days)) for (const t of d.tasks) if (taskKey(t) === oldKey) Object.assign(t, fields);
     delete state.backlog[oldKey];
-    state.backlog[newKey] = { ...fields, status: entry.status, ...($("b-parent").value ? { parentId: $("b-parent").value } : {}) };
+    const { wi: _w, title: _t, typeId: _ti, type: _ty, estimateH: _e, parentId: _p, ...rest } = entry; // reszta (czas wysłany, tagi, pominięcie) zostaje
+    state.backlog[newKey] = { ...rest, ...fields, ...($("b-parent").value ? { parentId: $("b-parent").value } : {}) };
+    const status = $("b-status").value;
+    if (status !== entry.status) setTaskStatus(newKey, status); // zmiana stanu w oknie – task z numerem dostaje go też w Azure
     activateStory($("b-parent").value);
     editingBacklogKey = null;
     commit();
@@ -2152,7 +2196,7 @@
     $("ev-time").classList.remove("invalid");
     setText("ev-hint", !seg ? "Zmieni się tylko godzina zdarzenia (nie znalazłem wpisu, który zaczyna się / kończy w tej chwili)."
       : ev.type === "stop" ? `Razem ze zdarzeniem przesunie się koniec wpisu „${segName(day, seg)}”.`
-      : `Razem ze zdarzeniem przesunie się początek wpisu „${segName(day, seg)}” – np. praca od 7:00 zamiast 10:00 wydłuży ten wpis o 3 godziny. Jeśli to przerwa, a faktycznie pracowałeś, zamień ją potem przyciskiem „Na zadanie”.`);
+      : `Razem ze zdarzeniem przesunie się początek wpisu „${segName(day, seg)}” – np. praca od 7:00 zamiast 10:00 wydłuży ten wpis o 3 godziny. Jeśli to przerwa, a faktycznie pracowałeś, zamień ją potem przyciskiem „Przypisz Task” na karcie przerwy.`);
     $("ev-delete").hidden = ev.type === "start"; // „Rozpoczęto pracę” zostaje – to początek dnia
     $("event-dialog").showModal();
     $("ev-time").focus();
@@ -2429,7 +2473,6 @@
     renderSettings(); $("settings-dialog").showModal(); $("s-org").focus();
     return null;
   }
-  const hoursOf = (sec) => Math.round(sec / 36) / 100; // sekundy → godziny dziesiętnie (0,01 h), jak w CSV
   on("settings-open", "click", () => { renderSettings(); $("settings-dialog").showModal(); });
   on("settings-close", "click", () => $("settings-dialog").close());
 
@@ -2829,11 +2872,11 @@
       const keep = new Set(Object.values(state.backlog).filter((e) => !e.wi && e.parentId).map((e) => e.parentId));
       const next = {};
       for (const s of stories) next[String(s.id)] = { id: String(s.id), title: (s.title || "").trim() || `User Story #${s.id}`, state: s.state, kind: s.type, area: s.area, iteration: s.iteration,
-        project: s.project, sp: s.storyPoints, ...(s.assigned ? { assigned: s.assigned } : {}) };
+        project: s.project, sp: s.storyPoints, tags: s.tags || [], ...(s.assigned ? { assigned: s.assigned } : {}) };
       // Twoje taski w sprincie pod historyjką z innej iteracji (np. historyjka przeniesiona na następny sprint): dociągnij rodziców po numerze
       const missing = [...new Set(tasks.map((t) => t.parentId && String(t.parentId)).filter((p) => p && !next[p]))];
       if (missing.length) for (const s of await Azure.storiesByIds(cfg, missing).catch(() => [])) next[String(s.id)] = { id: String(s.id), title: (s.title || "").trim() || `User Story #${s.id}`, state: s.state, kind: s.type, area: s.area, iteration: s.iteration,
-        project: s.project, sp: s.storyPoints, ...(s.assigned ? { assigned: s.assigned } : {}) };
+        project: s.project, sp: s.storyPoints, tags: s.tags || [], ...(s.assigned ? { assigned: s.assigned } : {}) };
       for (const id of keep) if (!next[id] && state.stories[id]) next[id] = state.stories[id];
       // suma Completed Work tasków per historyjka (wszyscy właściciele); historyjki spoza sprintu zachowują poprzednią wartość
       const azSum = {};
@@ -2851,8 +2894,11 @@
         for (const d of Object.values(state.days)) for (const x of d.tasks) if (taskKey(x) === (oldKey || key)) Object.assign(x, fields);
         if (oldKey && oldKey !== key) delete state.backlog[oldKey];
         const parentId = t.parentId ? String(t.parentId) : old?.parentId || "";
-        state.backlog[key] = { ...fields, status: old ? old.status : AZURE_STATE[(t.state || "").toLowerCase()] || "new", ...(parentId ? { parentId } : {}),
-          ...(old?.sentSec != null ? { sentSec: old.sentSec, sentAt: old.sentAt } : {}), azureCompletedH: t.completedH ?? null, azureAt: Date.now() }; // Completed Work z Azure – do porównania z czasem lokalnym
+        // stan: Azure jest źródłem prawdy (Closed / Active); task New w Azure zachowuje stan lokalny (np. Active, gdy wysyłka stanu nie doszła)
+        const azState = AZURE_STATE[(t.state || "").toLowerCase()] || "new";
+        state.backlog[key] = { ...fields, status: azState === "closed" ? "closed" : azState === "active" ? "active" : old?.status || "new", azureState: t.state || "", tags: t.tags || [], ...(parentId ? { parentId } : {}),
+          ...(old?.sentSec != null ? { sentSec: old.sentSec, sentAt: old.sentAt } : {}), ...(old?.sentCompletedSec != null ? { sentCompletedSec: old.sentCompletedSec } : {}), ...(old?.skipAzure ? { skipAzure: true } : {}),
+          azureCompletedH: t.completedH ?? null, azureAt: Date.now() }; // Completed Work z Azure – do porównania z czasem lokalnym
         if (!old) added++;
       }
       S().sprintSyncedAt = Date.now();
@@ -2895,23 +2941,25 @@
     }
     const rows = [...byWi.values()].sort((a, b) => a.wi.localeCompare(b.wi, undefined, { numeric: true }));
     // nowe taski (bez numeru) pod historyjką – te same wiersze, tylko z pustym ID: Azure je utworzy
-    const fresh = newAzureTasks().map(({ key, e }) => { const story = state.stories[e.parentId] || {}; return { key, wi: "", title: e.title, est: (e.estimateH || 0) * H, total: keyUsage(key, now).sec, inRange: keyUsage(key, now).sec, parent: e.parentId, assigned: S().azureUser || story.assigned || "", closed: e.status === "closed", area: story.area || "", iteration: story.iteration || "" }; });
+    const fresh = newAzureTasks().map(({ key, e }) => { const story = state.stories[e.parentId] || {}; return { key, wi: "", title: e.title, est: (e.estimateH || 0) * H, total: keyUsage(key, now).sec, inRange: keyUsage(key, now).sec, parent: e.parentId, assigned: S().azureUser || story.assigned || "", closed: e.status === "closed", active: e.status === "active", area: story.area || "", iteration: story.iteration || "" }; });
     for (const r of rows) {
       const e = state.backlog[`wi:${r.wi}`];
       r.parent = e?.parentId || "";
       r.comb = combinedSec(e, r.total); // Completed Work do wysłania = czas zanotowany w Azure + lokalny jeszcze nie wysłany (jak „Łącznie” na kartach)
     }
     // skipAzure = task usunięty z okna wysyłki („Pomiń”): pomijany w wysyłce i CSV, dopóki ikona paczki go nie przywróci
-    const keep = (key) => !state.backlog[key]?.skipAzure && (!filter || filter(key));
+    // trwający task (czas wciąż rośnie) nie wchodzi do wysyłki – najpierw go zatrzymaj
+    const running = runningTaskKey();
+    const keep = (key) => key !== running && !state.backlog[key]?.skipAzure && (!filter || filter(key));
     return { rows: rows.filter((r) => keep(`wi:${r.wi}`)), fresh: fresh.filter((r) => keep(r.key)), useTotal, withTitle, now };
   }
   const daysWithEntries = () => sortedDays().filter((d) => d.segments.length);
   /** Zadania niezsynchronizowane z Azure: "new" – bez numeru pod historyjką (powstanie w Azure), "time" – z numerem, a suma czasu inna niż ostatnio wysłana. */
   function azurePending(now = Date.now()) {
-    const out = new Map();
-    for (const { key, e } of newAzureTasks()) { if (!e.skipAzure) out.set(key, "new"); }
+    const out = new Map(), running = runningTaskKey(); // trwający task nie jest „do wysłania”, dopóki liczy się na nim czas
+    for (const { key, e } of newAzureTasks()) { if (!e.skipAzure && key !== running) out.set(key, "new"); }
     // niezsynchronizowany = lokalny czas inny niż ostatnio wysłany; sam czas w Azure (np. dopisany w Boards) nie wymaga wysyłki – wysyłka i tak go sumuje
-    for (const [key, e] of Object.entries(state.backlog)) { if (!e.wi || entryBase(e) !== "praca" || e.skipAzure) continue; const sec = keyUsage(key, now).sec; if (sec > 0 && sec !== (e.sentSec || 0)) out.set(key, "time"); }
+    for (const [key, e] of Object.entries(state.backlog)) { if (!e.wi || entryBase(e) !== "praca" || e.skipAzure || key === running) continue; const sec = keyUsage(key, now).sec; if (sec > 0 && sec !== (e.sentSec || 0)) out.set(key, "time"); }
     return out;
   }
   const pendingTitle = (kind) => (kind === "new" ? "Nowy task – nie ma go jeszcze w Azure. Wyślij: powstanie pod swoją User Story (z czasem i estymatą)"
@@ -2936,10 +2984,10 @@
         const story = state.stories[r.parent];
         if (!story) { errors.push(`„${r.title}”: nie znam User Story #${r.parent} – odśwież sprint z Azure.`); continue; }
         try {
-          const made = await Azure.createTask(cfg, story, { title: r.title, assignee, estimateH: r.est / H, completedH: hoursOf(r.sendSec ?? r.total), closed: r.closed });
+          const made = await Azure.createTask(cfg, story, { title: r.title, assignee, estimateH: r.est / H, completedH: hoursOf(r.sendSec ?? r.total), closed: r.closed, active: !r.closed && (r.active || (r.sendSec ?? r.total) > 0) });
           const newKey = `wi:${made.id}`;
           for (const d of Object.values(state.days)) for (const t of d.tasks) if (taskKey(t) === r.key) t.wi = String(made.id);
-          if (state.backlog[r.key]) { state.backlog[newKey] = { ...state.backlog[r.key], wi: String(made.id), sentSec: r.total, sentAt: Date.now(), azureCompletedH: hoursOf(r.sendSec ?? r.total), azureAt: Date.now() }; delete state.backlog[r.key]; }
+          if (state.backlog[r.key]) { state.backlog[newKey] = { ...state.backlog[r.key], wi: String(made.id), sentSec: r.total, sentAt: Date.now(), sentCompletedSec: r.sendSec ?? r.total, azureCompletedH: hoursOf(r.sendSec ?? r.total), azureAt: Date.now(), azureState: r.closed ? "Closed" : "Active" }; delete state.backlog[r.key]; }
           done.push(`#${made.id} „${r.title}” utworzony${r.closed ? " (Closed)" : ""}, ${fmtAzure(r.sendSec ?? r.total)} h`);
         } catch (err) { azureFail(err); errors.push(`„${r.title}”: ${err.message || err}`); }
       }
@@ -2949,7 +2997,7 @@
         try {
           await Azure.setWork(cfg, r.wi, { completedH: hoursOf(completed), estimateH: r.est > 0 ? r.est / H : 0, title: (withTitle || r.titleChanged) && r.title ? r.title : "" });
           const e = state.backlog[`wi:${r.wi}`];
-          if (e) { e.sentSec = local; e.sentAt = Date.now(); e.azureCompletedH = hoursOf(completed); e.azureAt = Date.now(); } // „zsynchronizowany” = lokalny czas poszedł (nawet gdy w oknie go poprawiono)
+          if (e) { e.sentSec = local; e.sentAt = Date.now(); e.sentCompletedSec = completed; e.azureCompletedH = hoursOf(completed); e.azureAt = Date.now(); } // „zsynchronizowany” = lokalny czas poszedł (nawet gdy w oknie go poprawiono)
           done.push(`#${r.wi}: Completed Work = ${fmtAzure(completed)} h${r.est > 0 ? `, estymata ${fmtAzure(r.est)} h` : ""}`);
         } catch (err) { azureFail(err); errors.push(`#${r.wi}: ${err.message || err}`); }
       }
@@ -2999,14 +3047,15 @@
         for (const [i, it] of items.entries()) {
           if (it.skipped) continue;
           const row = $("push-table").querySelector(`.push-row[data-i="${i}"]`), tIn = row.querySelector('[data-f="title"]'), hIn = row.querySelector('[data-f="time"]'), eIn = row.querySelector('[data-f="est"]');
-          const title = tIn.value.trim(), h = hIn.value.trim() ? parseHours(hIn.value) : 0, est = eIn.value.trim() ? parseHours(eIn.value) : 0;
+          const title = tIn.value.trim(), hRaw = hIn.value.trim(), eRaw = eIn.value.trim(), h = hRaw ? parseHours(hRaw) : 0, est = eRaw ? parseHours(eRaw) : 0;
           eIn.classList.toggle("invalid", est === null || est < 0);
           if (est === null || est < 0) { eIn.focus(); return; }
           tIn.classList.toggle("invalid", it.kind === "fresh" && !title); hIn.classList.toggle("invalid", h === null || h < 0);
           if (it.kind === "fresh" && !title) { tIn.focus(); return; }
           if (h === null || h < 0) { hIn.focus(); return; }
-          const sendSec = Math.round(h * H);
-          const estSec = Math.round(est * H); // 0 = bez estymaty (Original Estimate nie jest wysyłany; Remaining Work – nigdy)
+          // pole nietknięte → dokładne sekundy (h:mm w oknie to tylko zaokrąglony podgląd – inaczej do Azure szło do 30 s mniej lub więcej); poprawione → wpisana wartość
+          const sendSec = hRaw === fmtHM(it.sec) ? Math.round(it.sec) : Math.round(h * H);
+          const estSec = it.r.est > 0 && eRaw === fmtHM(it.r.est) ? Math.round(it.r.est) : Math.round(est * H); // 0 = bez estymaty (Original Estimate nie jest wysyłany; Remaining Work – nigdy)
           if (it.kind === "fresh") out.fresh.push({ ...it.r, title, sendSec, est: estSec });
           else out.rows.push({ ...it.r, title: title || it.r.title, titleChanged: !!title && title !== (it.r.title || ""), sendSec, est: estSec });
         }
