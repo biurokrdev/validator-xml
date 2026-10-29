@@ -11,3 +11,4 @@ npm init -y && npm i puppeteer-core@23 marked@14
    (dane demo bez Azure), potem:
    `node shoot.js <katalog-kopii-wtyczki> ../img` (w `demo-data.js` są dane demo: październik 2026, „teraz” = 28.10 13:40).
 2. **PDF** – `node build-pdf.js ..` (czyta `INSTRUKCJA.md`, zapisuje `INSTRUKCJA.pdf`).
+3. **DOCX** – `node build-docx.js ..` (czyta `INSTRUKCJA.md`, zapisuje `INSTRUKCJA.docx`; wymaga pakietu `docx`: `npm i docx@9`).
