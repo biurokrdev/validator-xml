@@ -1,0 +1,11 @@
+﻿ID,Work Item Type,Title 1,Title 2,Assigned To,State,Area Path,Iteration Path,Original Estimate,Remaining Work,Completed Work,Story Points,Tags
+1201,User Story,Import parametryzacji – walidator XML,,Jan Kowalski <jan.kowalski@firma.pl>,Active,Projekt\Zespół A,Projekt\Sprint 42,,,,8,import; xml
+1211,Task,,Parser XML: walidacja schematu XSD,Jan Kowalski <jan.kowalski@firma.pl>,Active,Projekt\Zespół A,Projekt\Sprint 42,8,5,3,,
+1212,Task,,"Raport błędów, eksport do CSV",Jan Kowalski <jan.kowalski@firma.pl>,New,Projekt\Zespół A,Projekt\Sprint 42,4,4,0,,
+1213,Bug,,"Walidator przepuszcza pusty atrybut ""kod""",Jan Kowalski <jan.kowalski@firma.pl>,Active,Projekt\Zespół A,Projekt\Sprint 42,2,1.5,0.5,,regresja
+1214,Task,,Testy jednostkowe parsera,Anna Nowak <anna.nowak@firma.pl>,Active,Projekt\Zespół A,Projekt\Sprint 42,6,4,2,,
+1202,User Story,Utrzymanie środowisk TEST / UAT,,Jan Kowalski <jan.kowalski@firma.pl>,New,Projekt\Zespół A,Projekt\Sprint 42,,,,3,utrzymanie
+1221,Task,,"Odświeżenie środowiska ""TEST-2""",Jan Kowalski <jan.kowalski@firma.pl>,New,Projekt\Zespół A,Projekt\Sprint 42,2,2,0,,utrzymanie
+1222,Bug,,Brak miejsca na dysku w UAT,Jan Kowalski <jan.kowalski@firma.pl>,New,Projekt\Zespół A,Projekt\Sprint 42,1,1,,,
+1203,User Story,Migracja do .NET 8,,Anna Nowak <anna.nowak@firma.pl>,Closed,Projekt\Zespół A,Projekt\Sprint 41,,,,5,
+1231,Task,,Aktualizacja pakietów NuGet,Jan Kowalski <jan.kowalski@firma.pl>,Closed,Projekt\Zespół A,Projekt\Sprint 41,3,0,3.25,,
