@@ -1199,6 +1199,19 @@ body.has-footer .toasts { bottom: 56px; }
 
 .xp-chg.wait { background: transparent; border: 1px dashed var(--warn); color: var(--warn); cursor: help; }
 
+/* ---------- zakładka KUP: taski oznaczone woreczkiem, okres rozliczeniowy 16.–15. ---------- */
+.entry-btn.to-kup { width: 28px; flex: none; border: 1px solid var(--border); border-radius: 2px; }
+.entry-btn.to-kup svg { width: 16px; height: 16px; }
+.entry-btn.to-kup:hover { background: var(--neutral-btn-hover); color: var(--text); border-color: var(--border-strong); }
+.entry-btn.to-kup.in-kup { color: var(--primary); box-shadow: inset 0 0 0 1px var(--primary); border-color: var(--primary); }
+.kup-nav .plan-day { min-width: 190px; }
+.kup-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+.kup-item { display: flex; align-items: center; gap: 10px; padding: 8px 10px; background: var(--surface-2); border: 1px solid var(--border); border-left: 3px solid var(--primary); border-radius: 4px; }
+.kup-main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.kup-title { display: flex; align-items: baseline; gap: 8px; min-width: 0; }
+.kup-title > span:last-child { min-width: 0; overflow-wrap: anywhere; }
+.kup-meta { display: flex; flex-wrap: wrap; gap: 12px; font-size: 12px; color: var(--text-secondary); font-variant-numeric: tabular-nums; }
+.kup-time { flex: none; font-weight: 600; font-variant-numeric: tabular-nums; white-space: nowrap; }
 /* zakładki: zębatka (kolejność / ukrywanie) */
 .main-tabs .tab[hidden] { display: none; }
 .main-tabs .tabs-cfg { margin-left: auto; align-self: center; width: 30px; height: 30px; background: transparent; color: var(--text-secondary); }
@@ -1288,6 +1301,7 @@ body.has-footer .toasts { bottom: 56px; }
         <button type="button" class="tab" role="tab" id="mtab-stories" data-tab="stories" aria-selected="false">UserStory</button>
         <button type="button" class="tab" role="tab" id="mtab-plan" data-tab="plan" aria-selected="false">Plan pracy</button>
         <button type="button" class="tab" role="tab" id="mtab-stats" data-tab="stats" aria-selected="false">Statystyki</button>
+        <button type="button" class="tab" role="tab" id="mtab-kup" data-tab="kup" aria-selected="false">KUP</button>
         <button type="button" class="btn icon-btn tabs-cfg" id="tabs-cfg" title="Zakładki: kolejność i widoczność" aria-label="Ustawienia zakładek" aria-haspopup="true" aria-expanded="false"><svg viewBox="0 0 20 20" width="16" height="16" fill="currentColor"><path d="M8.6 1.5a1 1 0 0 0-1 .85l-.25 1.7a6.6 6.6 0 0 0-1.6.93l-1.6-.64a1 1 0 0 0-1.23.43l-1.4 2.43a1 1 0 0 0 .23 1.28l1.36 1.06a6.7 6.7 0 0 0 0 1.85l-1.36 1.06a1 1 0 0 0-.23 1.28l1.4 2.43a1 1 0 0 0 1.23.43l1.6-.64c.49.38 1.03.7 1.6.93l.25 1.7a1 1 0 0 0 1 .85h2.8a1 1 0 0 0 1-.85l.25-1.7c.57-.23 1.11-.55 1.6-.93l1.6.64a1 1 0 0 0 1.23-.43l1.4-2.43a1 1 0 0 0-.23-1.28l-1.36-1.06a6.7 6.7 0 0 0 0-1.85l1.36-1.06a1 1 0 0 0 .23-1.28l-1.4-2.43a1 1 0 0 0-1.23-.43l-1.6.64a6.6 6.6 0 0 0-1.6-.93l-.25-1.7a1 1 0 0 0-1-.85H8.6zM10 7a3 3 0 1 1 0 6 3 3 0 0 1 0-6z"/></svg></button>
       </div>
       <!-- Zadanie (formularz) -->
@@ -1404,6 +1418,23 @@ body.has-footer .toasts { bottom: 56px; }
           <ul id="plan-list" class="plan-list"></ul>
           <p id="plan-empty" class="muted" hidden></p>
           <p class="muted small">Niezrobione pozycje przechodzą na następny dzień jako „spad”.</p>
+        </div>
+        <!-- zakładka KUP: taski dodane woreczkiem; filtr po okresie rozliczeniowym (16. dnia miesiąca – 15. dnia następnego) -->
+        <div id="kup-view" class="plan-view" hidden>
+          <div class="plan-nav kup-nav">
+            <button type="button" class="btn" id="kup-prev" title="Poprzedni okres">◀</button>
+            <div class="plan-day"><b id="kup-label"></b><span class="muted small" id="kup-sub"></span></div>
+            <button type="button" class="btn" id="kup-next" title="Następny okres">▶</button>
+            <button type="button" class="btn" id="kup-current" title="Wróć do bieżącego okresu">Bieżący</button>
+            <span class="plan-nav-spacer"></span>
+            <label class="switch" title="Pokaż taski KUP ze wszystkich okresów naraz">
+              <input type="checkbox" id="kup-all" role="switch" /><span class="switch-track" aria-hidden="true"></span><span>Wszystkie okresy</span>
+            </label>
+          </div>
+          <span class="muted small" id="kup-stats"></span>
+          <ul id="kup-list" class="kup-list"></ul>
+          <p id="kup-empty" class="muted" hidden></p>
+          <p class="muted small">Okres KUP trwa od 16. dnia miesiąca do 15. dnia następnego. Task trafia do okresu, w którym został dodany do listy; czas obok to czas tego taska w tym okresie.</p>
         </div>
       </section>
 
@@ -1648,6 +1679,17 @@ body.has-footer .toasts { bottom: 56px; }
           „Tree of work items” (kolumny Title 1 / Title 2) też działa – rodzic wynika z drzewa. Iteracje z pliku pojawią się w górnej belce.
           Czas wraca do Azure plikiem CSV z okna „Eksport” (albo ikoną eksportu w belce) – w Azure: <i>Boards → Queries → Import work items</i>.
           Plik HTML nie wysyła niczego do sieci.</p>
+      </section>
+
+      <section class="settings-section">
+        <h4>KUP</h4>
+        <div class="settings-row">
+          <div class="settings-row-text">
+            <b>Pokaż przycisk dodający task do listy KUP</b>
+            <span class="muted small">Przy każdym tasku pojawia się przycisk z woreczkiem pieniędzy – task trafia na listę w zakładce „KUP” (okresy od 16. do 15. dnia miesiąca).</span>
+          </div>
+          <label class="switch"><input type="checkbox" id="s-kup-btn" role="switch" aria-label="Pokaż przycisk dodający task do listy KUP" /><span class="switch-track" aria-hidden="true"></span></label>
+        </div>
       </section>
 
       <section class="settings-section">
@@ -2529,7 +2571,9 @@ const XlsxReader = (() => {
     const stories = Object.fromEntries(Object.entries(cleanMap(p?.stories)).filter(([, s]) => isObj(s)));
     // plan dnia: { "YYYY-MM-DD": [{ id, title, key, est, done, doneAt, spadFrom, since, carriedTo }] } – zapisywany razem z danymi (auto-zapis JSON)
     const plans = Object.fromEntries(Object.entries(cleanMap(p?.plans, (k) => DATE_RE.test(k))).filter(([, l]) => Array.isArray(l)).map(([k, l]) => [k, l.filter(isObj).map((it) => ({ ...it, id: safeId(it.id) }))]));
-    return { settings, days, backlog, stories, plans };
+    // lista KUP: [{ id, key (klucz taska z listy), wi, title (kopia na wypadek zniknięcia taska), date: "YYYY-MM-DD" (dzień dodania – wyznacza okres 16.–15.) }]
+    const kup = (Array.isArray(p?.kup) ? p.kup : []).filter((it) => isObj(it) && typeof it.key === "string" && DATE_RE.test(it.date)).map((it) => ({ ...it, id: safeId(it.id) }));
+    return { settings, days, backlog, stories, plans, kup };
   };
   let state;
   try { state = normalize(JSON.parse(localStorage.getItem(STORAGE_KEY))); } catch { state = normalize(null); }
@@ -3156,7 +3200,7 @@ const XlsxReader = (() => {
   // zakładka listy dnia: "tasks" (wpisy – oś czasu) | "stories" (kafle User Story ze sprintu z ich taskami)
   let mainTab = "tasks", lastStoryHtml = "";
   const storyDetails = new Set(); // klucze tasków z rozwiniętymi szczegółami (czas) na zakładce UserStory
-  try { const t = localStorage.getItem("liczmiczas.mainTab"); if (t === "stories" || t === "plan" || t === "stats") mainTab = t; } catch { /* tryb prywatny */ }
+  try { const t = localStorage.getItem("liczmiczas.mainTab"); if (t === "stories" || t === "plan" || t === "stats" || t === "kup") mainTab = t; } catch { /* tryb prywatny */ }
   function renderTimeline() {
     for (const t of document.querySelectorAll(".main-tabs .tab")) { const on = t.dataset.tab === mainTab; t.classList.toggle("active", on); t.setAttribute("aria-selected", String(on)); }
     $("timeline").hidden = mainTab !== "tasks";
@@ -3172,6 +3216,7 @@ const XlsxReader = (() => {
     $("task-search").closest(".filter-bar").style.display = mainTab === "plan" ? "none" : "";
     if (mainTab === "stories") setText("list-label", "Lista moich zadań");
     if (mainTab === "plan") setText("list-label", "Plan pracy");
+    if (mainTab === "kup") setText("list-label", "KUP");
     const overlaps = findOverlaps(day, now);
     $("overlap-warn").hidden = !overlaps.length;
     if (overlaps.length) setText("overlap-text", `⚠ ${plural(overlaps.length, "para wpisów nakłada", "pary wpisów nakładają", "par wpisów nakłada")} się w czasie – ${fmtHMS(overlaps.reduce((a, o) => a + o.sec, 0))} jest policzone podwójnie.`);
@@ -3197,6 +3242,7 @@ const XlsxReader = (() => {
     for (const el of $("timeline").querySelectorAll("textarea[data-comment]")) fitComment(el);
     renderStoryView();
     renderPlanView();
+    renderKupView();
   }
   /**
    * Zakładka UserStory na liście dnia (jak w AsystentCzasu): kafel każdej User Story ze sprintu – numer, tytuł, stan, Story Points,
@@ -3240,6 +3286,7 @@ const XlsxReader = (() => {
               ${e.skipAzure ? `<button type="button" class="btn entry-btn skip-az" data-act="unskip" title="Task pominięty w eksportach do Azure (usunięty w oknie eksportu) – kliknij, żeby wrócił na listę eksportu" aria-label="Przywróć task do eksportu do Azure">${ICON.box}</button>` : ""}
               ${pending.has(key) ? `<button type="button" class="btn entry-btn sync" data-act="push" title="${esc(pendingTitle(pending.get(key)))}" aria-label="Eksportuj ten task do Azure (CSV)">${ICON.sync}</button>` : ""}
               ${planBtn(key, e)}
+              ${kupBtn(key)}
               <button type="button" class="btn entry-btn edit" data-act="edit" title="Edytuj zadanie (Task, tytuł, typ, estymata, User Story)" aria-label="Edytuj zadanie">${ICON.edit}</button>
               ${!e.wi ? `<button type="button" class="btn entry-btn delete" data-act="remove" title="Usuń task z listy – nie ma go jeszcze w Azure, więc nic tam nie zostaje" aria-label="Usuń task">${ICON.trash}</button>` : ""}
               ${closeBtn}
@@ -3321,7 +3368,7 @@ const XlsxReader = (() => {
     lastStoryHtml = ""; renderStoryView();
   });
   // ---------- Zakładki: kolejność i ukrywanie (zębatka na końcu paska; zapis w ustawieniach) ----------
-  const TAB_IDS = ["tasks", "stories", "plan", "stats"];
+  const TAB_IDS = ["tasks", "stories", "plan", "stats", "kup"];
   /** Konfiguracja zakładek: zapisana kolejność + brakujące na końcu; co najmniej jedna widoczna. */
   function tabsConfig() {
     const seen = new Set(), out = [];
@@ -3405,6 +3452,7 @@ const XlsxReader = (() => {
     const key = btn.closest("li[data-key]")?.dataset.key, entry = key && state.backlog[key];
     if (!entry) return;
     if (act === "plan") { togglePlanTask(key); return; }
+    if (act === "kup") { toggleKup(key); return; }
     if (act === "tags") { openBacklogEdit(key); setTimeout(() => { $("b-tags").focus(); $("b-tags").select(); }, 50); return; }
     if (act === "details") { if (storyDetails.has(key)) storyDetails.delete(key); else storyDetails.add(key); lastStoryHtml = ""; renderStoryView(); }
     else if (act === "stop") stopTask();
@@ -3443,6 +3491,8 @@ const XlsxReader = (() => {
     check: svgIcon("M16.7 5.3a1 1 0 0 1 0 1.4l-8 8a1 1 0 0 1-1.4 0l-4-4a1 1 0 1 1 1.4-1.4L8 12.58l7.3-7.3a1 1 0 0 1 1.4 0z"),
     // kalendarz z plusem: dodaj do planu dnia
     planAdd: svgIcon("M6.75 2a.75.75 0 0 1 .75.75V4h5V2.75a.75.75 0 0 1 1.5 0V4h.5A2.5 2.5 0 0 1 17 6.5v8a2.5 2.5 0 0 1-2.5 2.5h-9A2.5 2.5 0 0 1 3 14.5v-8A2.5 2.5 0 0 1 5.5 4H6V2.75A.75.75 0 0 1 6.75 2zM4.5 8.5v6a1 1 0 0 0 1 1h9a1 1 0 0 0 1-1v-6h-11zm5.5 1a.75.75 0 0 1 .75.75v1.5h1.5a.75.75 0 0 1 0 1.5h-1.5v1.5a.75.75 0 0 1-1.5 0v-1.5h-1.5a.75.75 0 0 1 0-1.5h1.5v-1.5A.75.75 0 0 1 10 9.5z"),
+    // woreczek pieniędzy (z monetą): dodaj task do listy KUP
+    moneyBag: `<svg viewBox="0 0 20 20" width="16" height="16" fill="currentColor" fill-rule="evenodd" aria-hidden="true"><path d="M6.6 2.3c1.1-.5 2.2-.4 3.4.1 1.2-.5 2.3-.6 3.4-.1l-1.2 3.2H7.8L6.6 2.3zM7.3 6.6h5.4c2.4 1.9 3.8 4.2 3.8 6.5 0 2.9-2.1 4.4-6.5 4.4s-6.5-1.5-6.5-4.4c0-2.3 1.4-4.6 3.8-6.5zM10 9.6a2.7 2.7 0 1 0 0 5.4 2.7 2.7 0 0 0 0-5.4zm0 1.6a1.1 1.1 0 1 0 0 2.2 1.1 1.1 0 0 0 0-2.2z"/></svg>`,
     lock: svgIcon("M10 2a4 4 0 0 0-4 4v2H5.5A1.5 1.5 0 0 0 4 9.5v7A1.5 1.5 0 0 0 5.5 18h9a1.5 1.5 0 0 0 1.5-1.5v-7A1.5 1.5 0 0 0 14.5 8H14V6a4 4 0 0 0-4-4zm-2.5 4a2.5 2.5 0 0 1 5 0v2h-5V6z"),
     chevron: svgIcon("M5.22 7.72a.75.75 0 0 1 1.06 0L10 11.44l3.72-3.72a.75.75 0 1 1 1.06 1.06l-4.25 4.25a.75.75 0 0 1-1.06 0L5.22 8.78a.75.75 0 0 1 0-1.06z"),
     sync: svgIcon("M10 3.5a6.5 6.5 0 0 1 5.5 3.04V4.75a.75.75 0 0 1 1.5 0v4a.75.75 0 0 1-.75.75h-4a.75.75 0 0 1 0-1.5h2.23A5 5 0 1 0 15 11.2a.75.75 0 0 1 1.46.36A6.5 6.5 0 1 1 10 3.5z"),
@@ -3483,6 +3533,7 @@ const XlsxReader = (() => {
     const storyLocked = !!task && !!closedStoryOf(taskKey(task)); // zamknięta User Story: bez X i bez Wznów / Wróć (zostaje edycja – tam można przepiąć historyjkę)
     if (task && isLastOfTask && taskState(task) !== "closed" && !storyLocked) actions.push(`<button class="btn entry-btn close" data-act="close-task" title="Zamknij zadanie (stan Closed w liście zadań)${running ? " – zatrzymuje je i zaczyna przerwę; czas leci dalej, dopóki nie rozpoczniesz nowego zadania" : ""}" aria-label="Zamknij zadanie">${ICON.close}</button>`);
     if (task && isLastOfTask && state.backlog[taskKey(task)]?.skipAzure) actions.push(`<button class="btn entry-btn skip-az" data-act="unskip-task" title="Task pominięty w eksportach do Azure (usunięty w oknie eksportu) – kliknij, żeby wrócił na listę eksportu" aria-label="Przywróć task do eksportu do Azure">${ICON.box}</button>`);
+    if (task && isLastOfTask && state.backlog[taskKey(task)]) actions.push(kupBtn(taskKey(task), day.date)); // woreczek KUP (gdy włączony w ustawieniach) – okres wynika z dnia listy
     { // edycja i kosz na każdym wpisie (także starszych wpisach tego samego zadania); X i Wznów / Wróć tylko na ostatnim
       if (task) actions.push(`<button class="btn entry-btn details ${entryDetails.has(s.id) ? "open" : ""}" data-act="details" aria-expanded="${entryDetails.has(s.id)}" title="${entryDetails.has(s.id) ? "Ukryj szczegóły (czas)" : "Pokaż szczegóły: estymata, czas dziś, łącznie, Azure"}" aria-label="Pokaż / ukryj szczegóły">${ICON.chevron}</button>`);
       if (!running) actions.push(`<button class="btn entry-btn delete" data-act="delete" title="Usuń wpis" aria-label="Usuń wpis">${ICON.trash}</button>`);
@@ -3616,6 +3667,73 @@ const XlsxReader = (() => {
     else { planOf(d).push({ id: uid(), key, title: e.title || `Task #${e.wi}`, est: e.estimateH ? Math.round(e.estimateH * H) : null, done: false }); toast(`Dodano do planu dnia (${fmtDatePl(d)}): „${taskTitle(e)}”.`, "ok"); }
     lastStoryHtml = ""; commit();
   }
+  // ---------- KUP (zakładka + przycisk z woreczkiem przy tasku) ----------
+  /*
+   * Lista tasków oznaczonych jako KUP. Okres rozliczeniowy to nie miesiąc kalendarzowy, tylko 16. dzień miesiąca – 15. dzień
+   * następnego; task trafia do okresu, w którym leży dzień dodania (z osi czasu – dzień oglądanej listy, poza nią – dziś).
+   * Ten sam task można dodać raz w każdym okresie. Lista żyje w danych aplikacji (state.kup), więc idzie do auto-zapisu JSON.
+   */
+  /** Okres KUP, w którym leży dany dzień: { from: "YYYY-MM-16", to: "YYYY-MM-15" }. */
+  const kupPeriod = (key) => { const [y, m, d] = ymd(key), s = new Date(y, m - (d >= 16 ? 1 : 2), 16); return { from: dateKey(s), to: dateKey(new Date(s.getFullYear(), s.getMonth() + 1, 15)) }; };
+  const kupShift = (from, n) => { const [y, m] = ymd(from); return dateKey(new Date(y, m - 1 + n, 16)); };
+  const kupLabel = (p) => `${fmtDatePl(p.from)} – ${fmtDatePl(p.to)}`;
+  let kupFrom = kupPeriod(today()).from, kupAll = false;
+  const kupEntryFor = (key, date = today()) => { const from = kupPeriod(date).from; return state.kup.find((i) => i.key === key && kupPeriod(i.date).from === from); };
+  /** Zmiana klucza taska (nowy numer / tytuł) – pozycje KUP idą za taskiem. */
+  function rekeyKup(oldKey, newKey) { if (oldKey && newKey && oldKey !== newKey) for (const it of state.kup) if (it.key === oldKey) it.key = newKey; }
+  /** Przycisk z woreczkiem na tasku – tylko gdy włączony w ustawieniach; podświetlony, gdy task jest na liście KUP w okresie danego dnia. */
+  function kupBtn(key, date = today()) {
+    if (!S().kupButton || key === "t:") return "";
+    const inKup = !!kupEntryFor(key, date), p = kupLabel(kupPeriod(date));
+    return `<button type="button" class="btn entry-btn to-kup ${inKup ? "in-kup" : ""}" data-act="kup" aria-pressed="${inKup}" title="${inKup ? `Task jest na liście KUP (okres ${p}) – kliknij, żeby go z niej usunąć` : `Dodaj do listy KUP (okres ${p})`}" aria-label="${inKup ? "Usuń z listy KUP" : "Dodaj do listy KUP"}">${ICON.moneyBag}</button>`;
+  }
+  function toggleKup(key, date = today()) {
+    const e = state.backlog[key]; if (!e) return;
+    const it = kupEntryFor(key, date), p = kupLabel(kupPeriod(date));
+    if (it) { state.kup = state.kup.filter((x) => x !== it); toast(`Usunięto z listy KUP (okres ${p}): „${taskTitle(e)}”.`); }
+    else { state.kup.push({ id: uid(), key, wi: e.wi || "", title: e.title || "", date }); toast(`Dodano do listy KUP (okres ${p}): „${taskTitle(e)}”.`, "ok"); }
+    lastStoryHtml = ""; commit();
+  }
+  function renderKupView() {
+    const box = $("kup-view");
+    box.hidden = mainTab !== "kup";
+    if (mainTab !== "kup") return;
+    const now = Date.now(), q = normQuery(), cur = kupPeriod(today()).from, period = { from: kupFrom, to: kupPeriod(kupFrom).to };
+    setText("kup-label", kupAll ? "Wszystkie okresy" : kupLabel(period));
+    setText("kup-sub", kupAll ? "" : kupFrom === cur ? "Bieżący okres" : kupFrom < cur ? "Miniony okres" : "Przyszły okres");
+    $("kup-all").checked = kupAll; $("kup-prev").disabled = $("kup-next").disabled = kupAll; $("kup-current").disabled = !kupAll && kupFrom === cur;
+    const rows = state.kup.map((it) => {
+      const e = state.backlog[it.key], p = kupPeriod(it.date), view = { wi: e?.wi ?? it.wi, title: e?.title ?? it.title, tags: e?.tags };
+      const sec = Object.keys(state.days).filter((d) => d >= p.from && d <= p.to).reduce((a, d) => a + keySecInDay(it.key, d, now), 0);
+      return { it, e, p, view, sec };
+    }).filter((r) => (kupAll || r.p.from === kupFrom) && taskMatches(r.view, q))
+      .sort((a, b) => b.p.from.localeCompare(a.p.from) || b.it.date.localeCompare(a.it.date) || taskTitle(a.view).localeCompare(taskTitle(b.view)));
+    setText("kup-stats", rows.length ? `${plural(rows.length, "task", "taski", "tasków")} · czas w okresie ${fmtHM(rows.reduce((a, r) => a + r.sec, 0))}` : "");
+    $("kup-list").innerHTML = rows.map(({ it, e, p, view, sec }) => {
+      const url = workItemUrl(view.wi);
+      const wiHtml = !view.wi ? "" : url ? `<a class="entry-wi" href="${esc(url)}" target="_blank" rel="noopener">#${esc(view.wi)}</a>` : `<span class="entry-wi">#${esc(view.wi)}</span>`;
+      return `<li class="kup-item" data-id="${esc(it.id)}">
+          <div class="kup-main">
+            <div class="kup-title">${wiHtml}<span>${esc(taskTitle(view))}</span></div>
+            <div class="kup-meta">${kupAll ? `<span title="Okres KUP">Okres: ${kupLabel(p)}</span>` : ""}<span>Dodano: ${fmtDatePl(it.date)}</span>${e?.parentId ? `<span title="User Story">${esc(storyLabel(e.parentId))}</span>` : ""}${e ? "" : `<span title="Tego taska nie ma już na liście zadań – na liście KUP zostaje jego kopia">brak na liście zadań</span>`}</div>
+          </div>
+          <span class="kup-time" title="Czas tego taska w okresie ${kupLabel(p)}">${fmtHM2(sec)}</span>
+          <button type="button" class="btn entry-btn delete" data-act="del" title="Usuń z listy KUP" aria-label="Usuń z listy KUP">${ICON.trash}</button>
+        </li>`;
+    }).join("");
+    $("kup-empty").hidden = rows.length > 0;
+    setText("kup-empty", q && state.kup.length ? "Żaden task KUP nie pasuje do filtra."
+      : (kupAll ? "Lista KUP jest pusta." : "Brak tasków KUP w tym okresie.") + (S().kupButton ? " Dodaj task przyciskiem z woreczkiem przy tasku." : " Włącz w Ustawieniach „Pokaż przycisk dodający task do listy KUP”, a przy taskach pojawi się przycisk z woreczkiem."));
+  }
+  on("kup-prev", "click", () => { kupFrom = kupShift(kupFrom, -1); renderKupView(); });
+  on("kup-next", "click", () => { kupFrom = kupShift(kupFrom, 1); renderKupView(); });
+  on("kup-current", "click", () => { kupAll = false; kupFrom = kupPeriod(today()).from; renderKupView(); });
+  on("kup-all", "change", () => { kupAll = $("kup-all").checked; renderKupView(); });
+  on("kup-list", "click", (e) => {
+    const b = e.target.closest('button[data-act="del"]'), id = b?.closest("li[data-id]")?.dataset.id;
+    if (!id) return;
+    state.kup = state.kup.filter((x) => x.id !== id); lastStoryHtml = ""; commit();
+  });
   /** Tekst z pola „Dodaj” → pozycja: „#123 …” albo dokładny tytuł z listy wiąże z taskiem; inaczej pozycja bez taska. */
   function planItemFrom(text) {
     const m = text.match(/^#?(\d+)\b\s*(.*)$/);
@@ -4221,6 +4339,7 @@ const XlsxReader = (() => {
     const bParent = $("b-parent").value;
     for (const d of Object.values(state.days)) for (const t of d.tasks) if (taskKey(t) === oldKey) { Object.assign(t, fields); if (bParent) t.parentId = bParent; else delete t.parentId; }
     delete state.backlog[oldKey];
+    rekeyKup(oldKey, newKey);
     const { wi: _w, title: _t, typeId: _ti, type: _ty, estimateH: _e, parentId: _p, ...rest } = entry; // reszta (czas wysłany, tagi, pominięcie) zostaje
     state.backlog[newKey] = { ...rest, ...fields, ...($("b-parent").value ? { parentId: $("b-parent").value } : {}), tags: parseTags($("b-tags").value) };
     editingBacklogKey = null;
@@ -4234,6 +4353,7 @@ const XlsxReader = (() => {
     $("s-day-start").value = S().dayStart || "08:00"; $("s-day-end").value = S().dayEnd || "16:00";
     $("s-org").value = S().orgUrl || "";
     $("s-me").value = S().azureUserName || "";
+    $("s-kup-btn").checked = !!S().kupButton;
     renderImportInfo();
     resetTypeForm();
     renderTypeOptions();
@@ -4308,7 +4428,7 @@ const XlsxReader = (() => {
     if (tickDay !== today()) { if (listDate === tickDay) listDate = today(); tickDay = today(); closeStaleDays(); commit(); } // lista „Dzisiaj” przechodzi na nowy dzień
     renderClock();
     if (planRolledFor !== today()) rollPlans(); // nowy dzień – niezrealizowane pozycje planu przechodzą jako „spad”
-    if (isWorking(todayDay())) { renderWorkday(); updateRunningEntry(); if (runningTaskKey()) renderAzurePending(); if (mainTab === "plan") updatePlanTimes(); if (mainTab === "stories") renderStoryView(); renderSummary(); renderActivity(); renderDayChart(); renderBalance(); }
+    if (isWorking(todayDay())) { renderWorkday(); updateRunningEntry(); if (runningTaskKey()) renderAzurePending(); if (mainTab === "plan") updatePlanTimes(); if (mainTab === "stories") renderStoryView(); if (mainTab === "kup") renderKupView(); renderSummary(); renderActivity(); renderDayChart(); renderBalance(); }
   }
 
   // ---------- Zdarzenia: dzień pracy i nowe zadanie ----------
@@ -4462,6 +4582,7 @@ const XlsxReader = (() => {
     else if (act === "close-task") closeTask(day, seg);
     else if (act === "reopen-task" || act === "resume-task") resumeFromList(day, seg); // „Wróć” = Active + nowy wpis zadania, jak „Wznów”
     else if (act === "edit") openEdit(listDate, seg.id);
+    else if (act === "kup") { const task = seg.kind === "task" ? findTask(day, seg.taskId) : null; if (task) toggleKup(taskKey(task), day.date); }
     else if (act === "unskip-task") {
       const task = seg.kind === "task" ? findTask(day, seg.taskId) : null, entry = task && state.backlog[taskKey(task)];
       if (entry) { delete entry.skipAzure; commit(); toast(`Task „${taskTitle(entry)}” wraca na listę eksportu do Azure.`, "ok"); }
@@ -4994,7 +5115,7 @@ const XlsxReader = (() => {
       for (const t of targets) { Object.assign(t, { wi, title: nTitle, ...typ, estimateH: nEst }); if (nParent) t.parentId = nParent; else delete t.parentId; }
       if (!wiChanged && state.backlog[oldKey]) { if (nParent) state.backlog[oldKey].parentId = nParent; else delete state.backlog[oldKey].parentId; }
       const newKey = taskKey(task), stillUsed = Object.values(state.days).some((d) => d.tasks.some((t) => t !== task && taskKey(t) === oldKey));
-      if (newKey !== oldKey && state.backlog[oldKey] && !stillUsed) { state.backlog[newKey] ??= state.backlog[oldKey]; delete state.backlog[oldKey]; }
+      if (newKey !== oldKey && state.backlog[oldKey] && !stillUsed) { state.backlog[newKey] ??= state.backlog[oldKey]; delete state.backlog[oldKey]; rekeyKup(oldKey, newKey); }
       if (!wiChanged) (state.backlog[newKey] ??= { status: "active" }).tags = parseTags($("e-tags").value); // przepięcie na inny numer nie nadpisuje tagów tamtego taska
     }
     const wasOpen = seg.end === null;
@@ -5038,6 +5159,7 @@ const XlsxReader = (() => {
   // „Ty w Azure” (Assigned To): po tym import rozpoznaje Twoje taski i historyjki („Tylko moje”); puste = wszystkie taski z pliku
   on("s-me", "change", () => { S().azureUserName = $("s-me").value.trim(); S().azureUser = ""; if (S().importItems?.length) syncSprint({ quiet: true }); commit(); });
 
+  on("s-kup-btn", "change", () => { S().kupButton = $("s-kup-btn").checked; lastStoryHtml = ""; commit(); }); // przycisk z woreczkiem przy taskach
   on("settings-open", "click", () => { renderSettings(); $("settings-dialog").showModal(); });
   on("settings-close", "click", () => $("settings-dialog").close());
 
@@ -5477,7 +5599,7 @@ const XlsxReader = (() => {
         const localTitle = old && old.azTitle !== undefined && old.title && old.title !== old.azTitle; // tytuł zmieniony lokalnie, jeszcze nie w Azure
         const fields = { wi, title: localTitle ? old.title : title || old?.title || `Task #${wi}`, typeId: old?.typeId ?? defType.id, type: old?.type ?? defType.base, estimateH: old?.estimateH ?? (t.estimateH || null), assigned: t.assigned || old?.assigned || "" };
         for (const d of Object.values(state.days)) for (const x of d.tasks) if (taskKey(x) === (oldKey || key)) Object.assign(x, fields);
-        if (oldKey && oldKey !== key) delete state.backlog[oldKey];
+        if (oldKey && oldKey !== key) { delete state.backlog[oldKey]; rekeyKup(oldKey, key); }
         const parentId = t.parentId ? String(t.parentId) : old?.parentId || "";
         // stan: plik z Azure jest źródłem prawdy (Closed / Active); task New w Azure zachowuje stan lokalny
         const azState = AZURE_STATE[(t.state || "").toLowerCase()] || "new";
